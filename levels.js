@@ -74,7 +74,7 @@ function start(i) {
 }
 function stop() {
   if (!L) return; L.dead = true; A.scene.remove(L.g);
-  L.g.traverse(o => { if (o.isMesh && !Object.values(BM.geo).includes(o.geometry) && o.geometry !== beamGeo) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); });
+  L.g.traverse(o => { if (o.isInstancedMesh) { o.dispose(); o.material.dispose(); } if (o.isMesh && !Object.values(BM.geo).includes(o.geometry) && o.geometry !== beamGeo) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); });
   for (const h of A.heroes) BM.dress(h.g, {});
   A.sky.material.color.set('#ffffff'); A.scene.fog.color.set('#a9e2ff'); A.sun.position.set(-14, 34, 16); A.sun.target.position.set(0, 0, 0); A.candyWorld.visible = true;
   for (const id of ['task', 'jump', 'goal', 'dance', 'purse', 'tomap', 'way', 'closet']) $(id).hidden = true; L = null; A.clearInput();
@@ -277,7 +277,7 @@ BM.adv = {
   camY() { return camBase; },
   step(dt) {
     if (!L) return; L.t += dt; BM.music(dt, L); BM.trail(dt, L);
-    for (const f of [...L.ticks]) { f(dt); if (!L) return; }
+    for (const f of [...L.ticks]) { try { f(dt); } catch (e) { console.error(e); L.ticks.delete(f); } if (!L) return; }
     for (const p of L.humans) { if (L.frozen || L.busy) p.ix = p.iz = 0; else { A.readHuman(p); if (L.humans.length === 1) { const lk = A.look, s = Math.sin(lk.yaw), c = Math.cos(lk.yaw), x = p.ix, z = p.iz; lk.idle += dt; if (lk.idle > 0.8 && !L.viewSet) lk.yaw -= x * 1.15 * dt; p.ix = x * c + z * s; p.iz = -x * s + z * c; } }
       if (p.dance > 0) { p.dance -= dt; p.mood = 'cheer'; if (p.dance <= 0 || Math.hypot(p.ix, p.iz) > 0.2) { p.dance = 0; p.mood = null; } } if (L.auto) L.auto(p); move(p, dt); }
     if (jump > 0) jump -= dt;

@@ -219,7 +219,7 @@ const finish = why => {
 };
 
 $('again').onclick = startRound;
-const setPause = v => { if (state !== 'play' && state !== 'count' && state !== 'adv') return; paused = v; $('paused').hidden = !v; if (!v && document.activeElement) document.activeElement.blur(); };
+const setPause = v => { if (state !== 'play' && state !== 'count' && state !== 'adv') return; paused = v; $('paused').hidden = !v; if (v) { paintQ(); sticks.clear(); drawStick(); } if (!v && document.activeElement) document.activeElement.blur(); };
 $('pause').onclick = () => setPause(true); $('resume').onclick = () => { wake(); setPause(false); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
 
@@ -236,8 +236,9 @@ const sticks = new Map(), view = $('view'), look = { yaw: 0, pitch: 0.42, idle: 
 view.addEventListener('pointerdown', e => {
   if (state !== 'play' && state !== 'count' && state !== 'adv') return; wake();
   const humans = players.filter(p => !p.bot), who = humans.length > 1 && e.clientX > innerWidth / 2 ? 1 : 0;
-  if (humans.length === 1 && e.clientX > innerWidth * 0.5) { try { view.setPointerCapture(e.pointerId); } catch {} sticks.set(e.pointerId, { look: true, lx: e.clientX, ly: e.clientY, x: 0, y: 0 }); return; }
+  if (humans.length === 1 && e.clientX > innerWidth * 0.5) { try { view.setPointerCapture(e.pointerId); } catch {} for (const [k, s] of sticks) if (s.look) sticks.delete(k); sticks.set(e.pointerId, { look: true, lx: e.clientX, ly: e.clientY, x: 0, y: 0 }); return; }
   try { view.setPointerCapture(e.pointerId); } catch {}
+  for (const [k, s] of sticks) if (!s.look && s.who === humans[who]) sticks.delete(k); // старий дотик, який система загубила
   sticks.set(e.pointerId, { who: humans[who], x0: e.clientX, y0: e.clientY, x: 0, y: 0 }); drawStick();
 });
 view.addEventListener('pointermove', e => {
@@ -247,7 +248,8 @@ view.addEventListener('pointermove', e => {
   if (d > m) { s.x0 += dx * (1 - m / d); s.y0 += dy * (1 - m / d); dx *= m / d; dy *= m / d; }
   s.x = dx / m; s.y = dy / m; drawStick();
 });
-for (const ev of ['pointerup', 'pointercancel']) view.addEventListener(ev, e => { sticks.delete(e.pointerId); drawStick(); });
+for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, e => { if (!e.touches.length && sticks.size) { sticks.clear(); drawStick(); } });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) view.addEventListener(ev, e => { sticks.delete(e.pointerId); drawStick(); });
 const drawStick = () => { const s = [...sticks.values()].find(q => !q.look), e = $('stick'); e.classList.toggle('ghost', !s); e.hidden = !s && !(state !== 'end' && soloMan()); if (!s) { e.style.left = e.style.top = ''; e.firstElementChild.style.transform = ''; } if (s) { e.style.left = s.x0 + 'px'; e.style.top = s.y0 + 'px'; e.firstElementChild.style.transform = `translate(${s.x * 40}px,${s.y * 40}px)`; } };
 
 const readHuman = p => {
@@ -416,8 +418,27 @@ BM.app = {
 
 /* ---------- Цикл ---------- */
 const H = 1 / 60; let last = 0, acc = 0;
-const frame = t => { requestAnimationFrame(frame); const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t; if (paused) return; acc += dt; while (acc >= H) { step(H); acc -= H; } draw(dt); };
-paintMenu(); toMenu(); placeCamera(0); camPos.copy(wantPos); camAt.copy(wantAt); requestAnimationFrame(frame);
+/* якість графіки: 0 висока … 3 економна. Сама знижується, якщо телефон не встигає */
+const Q = [[2, 2048, 1, 1], [1.5, 1024, 1, 2], [1.15, 512, 1, 3], [0.9, 512, 0, 1]], QN = ['висока', 'середня', 'легка', 'економна'];
+let q = Math.min(3, saved.q !== undefined ? saved.q : matchMedia('(pointer:coarse)').matches ? 1 : 0), fps = 60, slow = 0, tick = 0;
+const setQ = v => {
+  q = opt.q = v; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q[q][0])); renderer.shadowMap.autoUpdate = Q[q][3] === 1; sun.castShadow = !!Q[q][2];
+  if (sun.shadow.mapSize.x !== Q[q][1]) { sun.shadow.mapSize.set(Q[q][1], Q[q][1]); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } renderer.shadowMap.needsUpdate = true; resize();
+};
+const paintQ = () => { $('qual').textContent = `Графіка: ${QN[q]} (${Math.round(fps)} кадрів/с)`; };
+$('qual').onclick = () => { setQ((q + 1) % 4); save(); paintQ(); };
+const watch = ms => { // середній час кадру; 1,5 с повільніше за 28 мс — крок униз
+  if (ms <= 0 || ms > 400) return; fps += (1000 / ms - fps) * 0.05; if (state === 'menu') return; slow = ms > 28 ? slow + Math.min(ms, 60) : Math.max(0, slow - ms * 2); if (slow > 1500 && q < 3) { slow = 0; setQ(q + 1); save(); }
+};
+let fails = 0;
+const frame = t => {
+  requestAnimationFrame(frame); const ms = t - last, dt = Math.min(0.1, ms / 1000 || 0); last = t; if (paused) return; watch(ms); acc = Math.min(acc + dt, 0.1);
+  try { while (acc >= H) { acc -= H; step(H); } if (!renderer.shadowMap.autoUpdate && tick++ % Q[q][3] === 0) renderer.shadowMap.needsUpdate = true; draw(dt); if (fails > 0) fails -= 0.01; }
+  catch (e) { console.error(e); acc = 0; if (++fails > 5) { fails = 0; toast('Ой! Повертаємося до хабу'); BM.adv.toHub(); } }
+};
+/* якщо iPhone забрав у гри графічну пам'ять, показуємо кнопку замість застиглої картинки */
+$('view').addEventListener('webglcontextlost', e => { e.preventDefault(); $('lost').hidden = false; }); $('reload').onclick = () => location.reload();
+setQ(q); paintMenu(); toMenu(); placeCamera(0); camPos.copy(wantPos); camAt.copy(wantAt); requestAnimationFrame(frame);
 
 /* для перевірок: BM.debug.step(1/60), BM.debug.heroes */
 BM.debug = { renderer, step, draw, heroes, candies, opt, get state() { return state; }, get left() { return left; } };

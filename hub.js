@@ -98,6 +98,7 @@ BM.HUB = {
       if (t.closet) { L.p.yaw = 0.3; openCloset(); await L.until(() => !L.busy); }
       else if (!BM.isOpen(t.i)) { A.toast(`Спершу пройди рівень ${t.i}`); A.tone(170, 0, 0.18, 'square', 0.1, 100); }
       else { A.sfx.level(); BM.openIntro(t.i); await L.until(() => !L.busy); }
+      if (!t.closet) for (const p of L.humans) { p.x *= 0.78; p.z *= 0.78; p.vx = p.vz = 0; } // відступити від порталу, щоб він міг відкритися знову
     }
   }
 };
