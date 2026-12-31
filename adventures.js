@@ -4,7 +4,7 @@
 const A = BM.app, P = BM.part, tone = A.tone, shuffle = BM.shuffle, rnd = BM.rnd, PI = Math.PI, em = e => `<span class="em">${e}</span>`;
 const GRASS = ['#7ed957', '#8fe268', '#70cc4b'], RIM = ['#c98bdc', '#9a62c4', '#ffffff', '#ff8cc6'];
 const at = (a, r) => ({ x: Math.cos(a) * r, z: Math.sin(a) * r });
-const house = (x, z, wall, roof, s = 1) => [P('box', wall, [x, 1.3 * s, z], [3 * s, 2.6 * s, 2.6 * s]), P('cone', roof, [x, 3.6 * s, z], [2.7 * s, 2.2 * s, 2.5 * s], [0, PI / 4, 0]), P('box', '#7a4a2a', [x, 0.8 * s, z + 1.32 * s], [0.8 * s, 1.6 * s, 0.1]), P('box', '#bfe9ff', [x + 0.95 * s, 1.6 * s, z + 1.32 * s], [0.6 * s, 0.6 * s, 0.1])];
+const house = (x, z, wall, roof, s = 1) => [P('box', wall, [x, 1.3 * s, z], [3 * s, 2.6 * s, 2.6 * s]), ...[0, 1, 2, 3].map(i => P('box', roof, [x, (2.85 + i * 0.5) * s, z], [(3.7 - i * 0.95) * s, 0.52 * s, (3.3 - i * 0.8) * s])), P('box', '#7a4a2a', [x, 0.8 * s, z + 1.32 * s], [0.8 * s, 1.6 * s, 0.1]), P('box', '#bfe9ff', [x + 0.95 * s, 1.6 * s, z + 1.32 * s], [0.6 * s, 0.6 * s, 0.1])];
 
 /* ============ 2. Детективи чарівного лісу ============ */
 const TRACKS = {
@@ -30,7 +30,7 @@ BM.LEVELS.push({
     L.add(d); L.obs.push({ x: -11, z: -11, r: 1.6 }, { x: 11, z: -11, r: 2.2 }, { x: 0, z: -15, r: 1.9 });
     for (const k in H) L.label(H[k].n, H[k].x, k === 'hedgehog' ? 3 : 4.4, H[k].z + 0.6, 0.72, '#6b3d1a');
 
-    L.goal('Знайди сліди й визнач, чиї вони', 3); L.say('Шукай сліди!');
+    L.parkour(0, 15.5); L.goal('Знайди сліди й визнач, чиї вони', 3); L.say('Шукай сліди!');
     const spots = [[-8, 5, 'hare'], [9, 4, 'squirrel'], [1, -5, 'hedgehog']].map(([x, z, k]) => {
       const t = A.canvasTex(256, 256, c => drawTrack(c, k, 2)); for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.x = -PI / 2; m.position.set(x + i * 0.5, 0.05 + i * 0.01, z - i * 2.7); L.g.add(m); } return { x, z, k };
     });
@@ -84,7 +84,7 @@ BM.LEVELS.push({
     L.sky('#d6f0ff'); L.goal('Перейди п’ять проваль', 5);
     const Z = [0, -19, -38, -64, -83, -102], top = ['#7ed957', '#ffd36b', '#ff9fc7', '#9fe0ff', '#c3a4ff', '#7ed957'];
     const sea = new THREE.Mesh(new THREE.CircleGeometry(150, 48), new THREE.MeshStandardMaterial({ color: '#35a9ea', roughness: 0.3 })); sea.rotation.x = -PI / 2; sea.position.set(0, -7.2, -50); L.g.add(sea);
-    const d = []; Z.forEach((z, i) => { L.island(0, z, 6, 0, top[i], '#b0764a'); d.push(...L.tree(-4.2, z + 1.5, i % 2 ? '#ff8cc6' : '#3fb35a', 0.8), P('low', '#8a7aa8', [4.4, 0.2, z + 2.4], [0.9, 0.6, 0.7]), P('ball', ['#ffffff', '#ffe14d', '#ff5fa8'][i % 3], [3.2, 0.15, z + 3.6], 0.25)); }); L.add(d);
+    const d = []; Z.forEach((z, i) => { L.island(0, z, 6, 0, top[i], '#b0764a'); d.push(...L.tree(-4.2, z + 1.5, i % 2 ? '#ff8cc6' : '#3fb35a', 0.8), P('low', '#8a7aa8', [4.4, 0.2, z + 2.4], [0.9, 0.6, 0.7]), P('ball', ['#ffffff', '#ffe14d', '#ff5fa8'][i % 3], [3.2, 0.15, z + 3.6], 0.25)); L.coins([[-2.5, 0, z - 1], [2.5, 0, z + 1]]); if (i === 1 || i === 2) { L.block(-3.2, z - 2.2, 1.8, 1.6, '#ff7eb6'); L.coins([[-3.2, 1.6, z - 2.2]]); } }); L.add(d);
     const plank = (z, hd, hw = 1.4, x = 0, c = '#c98a4b') => { const q = { x, z, hw, hd, y: 0 }, p = []; for (let k = -hd + 0.4; k < hd; k += 0.8) p.push(P('box', Math.round(k / 0.8) % 2 ? c : '#b5753a', [0, -0.15, k], [hw * 2, 0.3, 0.72])); q.m = L.add(p, x, 0, z); L.plats.push(q); return q; };
     const splash = (z) => { const p = L.p; L.say('Міст став гіркою! Ю-ху-у!'); A.sfx.bounce(); p.x = 0; p.z = z; p.vy = 9; p.air = true; p.y = 0.2; };
     const sign = (x, z, t) => { L.add([P('cyl', '#8a5a34', [0, 0.8, 0], [0.12, 1.6, 0.12]), P('box', '#ffe9c4', [0, 1.8, 0], [1.9, 1, 0.15])], x, 0, z); L.label(t, x, 1.85, z + 0.2, 0.42, '#8a5a34'); L.obs.push({ x, z, r: 0.5 }); };
@@ -106,12 +106,12 @@ BM.LEVELS.push({
     plank(-28.5, 3.9, 1.4, 0, '#e8a45e'); L.step(2); L.yes('Міцно!', { x: 0, z: -28 }); await L.touch([{ x: 0, z: -38 }], { r: 3 }); L.check = { x: 0, y: 0, z: -38 };
 
     // 3. рухомі платформи
-    A.$('jump').hidden = false; L.goal('Стрибай платформами. Кнопка «Стриб!» або пробіл', 5); L.step(2);
+    L.goal('Стрибай платформами. Кнопка «Стриб!» або пробіл', 5); L.step(2);
     [[-47.4, 1.1, 0], [-51, 1.4, 2], [-54.6, 1.2, 4]].forEach(([z, w, f]) => { const q = { x: 0, z, r: 1.75, y: 0, dx: 0 }; q.m = L.add([P('cyl', '#8d4bff', [0, -0.25, 0], [1.75, 0.5, 1.75]), P('cyl', '#ffd02e', [0, 0.01, 0], [1.3, 0.04, 1.3])], 0, 0, z); L.plats.push(q); L.tick(() => { const x = Math.sin(L.t * w + f) * 2.3; q.dx = x - q.x; q.x = x; q.m.position.x = x; }); });
     await L.touch([{ x: 0, z: -61 }], { r: 2.6 }); L.check = { x: 0, y: 0, z: -64 }; L.step(3); L.yes('Оце стрибки!', L.p);
 
     // 4. яка дошка витримає
-    A.$('jump').hidden = true; L.goal('Ти важиш 28 кг, рюкзак 7 кг. Яка дошка витримає?', 5); L.step(3);
+    L.goal('Ти важиш 28 кг, рюкзак 7 кг. Яка дошка витримає?', 5); L.step(3);
     const boards = [[-3.4, 20], [0, 30], [3.4, 40]].map(([x, kg]) => { const q = plank(-73.5, 5.7, 1.15, x, kg === 40 ? '#c98a4b' : kg === 30 ? '#d9a566' : '#ecc78f'); q.kg = kg; L.label(`до ${kg} кг`, x, 1.7, -68.6, 0.5); q.stand = (p, dt) => { if (kg >= 35 || p.z > -69.6) return; q.w = (q.w || 0) + dt; q.m.position.x = x + Math.sin(L.t * 60) * 0.06; if (q.w > 0.3) { q.off = true; q.w = 0; q.down = 2.6; L.miss++; L.quietFall = true; L.say('Хрусь! 28 + 7 = ?'); A.tone(180, 0, 0.3, 'square', 0.14, 60); } }; L.tick(dt => { if (q.off) { q.down -= dt; q.m.position.y = Math.max(-8, q.m.position.y - dt * 12); if (q.down <= 0) { q.off = false; q.m.position.set(x, 0, -73.5); } } }); return q; });
     await L.touch([{ x: 0, z: -83 }], { r: 3.4, ok: { x: 3.4, z: -83, via: [[3.4, -66.5], [3.4, -80]] } }); L.check = { x: 0, y: 0, z: -83 }; L.step(4); L.yes('28 + 7 = 35. Дошка на 40 кг тримає!', L.p);
 
@@ -144,8 +144,8 @@ BM.LEVELS.push({
         const s = L.add([0, 1, 2, 3, 4].map(j => P('cone', '#ffc400', [Math.sin(j * 1.257) * 0.34, Math.cos(j * 1.257) * 0.34, 0], [0.24, 0.55, 0.14], [0, 0, -j * 1.257])).concat(P('ball', '#ffc400', [0, 0, 0], [0.36, 0.36, 0.16])), x, y + 3.4, z); stars.push({ m: s, q }); }
       if (k === 'wind') for (let j = 0; j < 3; j++) { const m = new THREE.Mesh(BM.geo.ring, new THREE.MeshStandardMaterial({ color: ['#ff5fa8', '#ffd02e', '#8d4bff'][j], roughness: 0.4 })); m.scale.set(3.4, 3.4, 2); m.position.set(0, y + 4, z - 4 - j * 3.2); L.g.add(m); L.tick(() => { m.rotation.z = L.t; }); }
     });
-    L.goal('Зірочки: 0. Біжи й стрибай до великої хмари'); A.$('jump').hidden = false;
-    L.tick(dt => { t0 += dt; for (const s of stars) { s.m.rotation.y = L.t * 2; s.m.position.x = s.q.x; if (s.m.visible && L.humans.some(p => Math.hypot(p.x - s.m.position.x, p.z - s.m.position.z) < 1.9 && Math.abs(p.y + 1 - s.m.position.y) < 1.9)) { s.m.visible = false; got++; A.sfx.gold(); A.burst(s.m.position.x, s.m.position.y, s.m.position.z, '#ffd02e', 10, 4); A.$('gtext').textContent = `Зірочки: ${got} з ${stars.length}`; } } });
+    L.goal('Зірочки: 0. Біжи й стрибай до великої хмари'); 
+    L.tick(dt => { t0 += dt; for (const s of stars) { s.m.rotation.y = L.t * 2; s.m.position.x = s.q.x; if (s.m.visible && L.humans.some(p => Math.hypot(p.x - s.m.position.x, p.z - s.m.position.z) < 1.9 && Math.abs(p.y + 1 - s.m.position.y) < 1.9)) { s.m.visible = false; got++; BM.earn(1); A.sfx.gold(); A.burst(s.m.position.x, s.m.position.y, s.m.position.z, '#ffd02e', 10, 4); A.$('gtext').textContent = `Зірочки: ${got} з ${stars.length}`; } } });
     const last = pts[pts.length - 1]; L.add([P('cyl', '#ffffff', [-2.2, 2, 0], [0.14, 4, 0.14]), P('cyl', '#ffffff', [2.2, 2, 0], [0.14, 4, 0.14]), P('box', '#ff5fa8', [0, 3.8, 0], [4.6, 0.9, 0.12])], 0, last.y, last.z - 1); L.label('Фініш', 0, last.y + 3.8, last.z - 0.8, 0.6, '#e3237b');
     const goalPt = { x: 0, z: last.z, y: last.y }; await L.touch([goalPt], { r: 2.4 });
     this.end = `Зірочок: ${got} з ${stars.length}. Час: ${Math.round(t0)} с. ${L.falls ? `Падінь: ${L.falls}.` : 'Без жодного падіння!'}`; L.miss = Math.floor(L.falls * 0.7);
@@ -160,11 +160,11 @@ BM.LEVELS.push({
   async run(L) {
     const R = 17; L.arena(R, ['#f3d9b0', '#ecd0a2', '#f8e4c4'], ['#d98b5f', '#b0643c', '#ffffff', '#ff6b6b']); let coins = 0; const money = t => L.say(t);
     const hs = [[-13, -6, 7], [-6, -13, 12], [6, -13, 15], [13, -6, 9]], d = []; hs.forEach(([x, z, n], i) => { d.push(...house(x, z, ['#ffd9e8', '#d9f0ff', '#e6ffd9', '#fff1c4'][i], ['#e3237b', '#1f86e8', '#28a745', '#f2a900'][i], 1.1)); L.obs.push({ x, z, r: 2.1 }); L.label('№ ' + n, x, 5.4, z + 1.4, 0.6); });
-    d.push(P('cyl', '#8a5a34', [0, 0.35, 5], [1.7, 0.7, 1.7]), ...[[-0.5, 1, 4.8], [0.5, 1, 5.2], [0, 1.6, 5]].map(q => P('box', '#d9a566', q, 0.8))); L.obs.push({ x: 0, z: 5, r: 1.7 }); L.label('Посилки', 0, 3.4, 5, 0.6, '#8a5a34');
+    d.push(P('cyl', '#8a5a34', [0, 0.35, 5], [1.7, 0.7, 1.7]), ...[[-0.5, 1, 4.8], [0.5, 1, 5.2], [0, 1.6, 5]].map(q => P('box', '#d9a566', q, 0.8))); L.obs.push({ x: 0, z: 5, r: 1.7, h: 1.6 }); L.label('Посилки', 0, 3.4, 5, 0.6, '#8a5a34');
     const stall = (x, z, c, e) => { d.push(P('box', '#a86b3c', [x, 0.7, z], [3.2, 1.4, 1.4]), P('cyl', '#ffffff', [x - 1.5, 1.8, z], [0.09, 3.6, 0.09]), P('cyl', '#ffffff', [x + 1.5, 1.8, z], [0.09, 3.6, 0.09]), ...[0, 1, 2, 3, 4].map(i => P('box', i % 2 ? '#ffffff' : c, [x - 1.44 + i * 0.72, 3.6, z + 0.3], [0.72, 0.16, 2.4], [0.25, 0, 0]))); L.obs.push({ x, z, r: 1.7 }); L.pic(e, x, 2.1, z + 0.3, 1.5); };
     stall(-12.5, 4, '#ff4b4b', '🍎'); stall(12.5, 4, '#ffb52e', '🍌'); stall(-8, 12, '#28b4ff', '🍦'); stall(8, 12, '#19c37d', '🍉'); L.add(d);
 
-    L.goal('Рознеси посилки. Номер будинку треба порахувати', 4); const jobs = shuffle([['3 + 4', 7], ['20 − 8', 12], ['3 × 5', 15], ['18 : 2', 9]]); let k = 0;
+    L.parkour(0, -14.4); L.humans.forEach(p => { p.z = 10; }); L.goal('Рознеси посилки. Номер будинку треба порахувати', 4); const jobs = shuffle([['3 + 4', 7], ['20 − 8', 12], ['3 × 5', 15], ['18 : 2', 9]]); let k = 0;
     for (const [q, n] of jobs) {
       await L.touch([{ x: 0, z: 7.6 }], { r: 1.8 }); const box = L.carry(L.add([P('box', '#e8b877', [0, 0, 0], [0.9, 0.8, 0.9]), P('box', '#e3237b', [0, 0, 0], [0.95, 0.84, 0.18])]), L.p); A.sfx.candy(3); A.$('gtext').textContent = `Посилка в будинок № ${q}`;
       const doors = hs.map(([x, z, n]) => ({ x: x * 0.78, z: z * 0.78 + 1, n })); for (;;) { const h = await L.touch(doors, { edge: true, r: 2, ok: doors.find(h => h.n === n) }); if (h.n === n) break; L.oops(`Це № ${h.n}. А скільки буде ${q}?`); }
@@ -203,7 +203,7 @@ BM.LEVELS.push({
   async run(L) {
     if (A.opt.mute) A.$('mute').click(); const R = 16; L.sky('#e3c9ff', '#d9bdf5'); L.arena(R, ['#5b3a9e', '#6644ac', '#523392'], ['#3d2478', '#2b1758', '#ffd02e', '#ff5fa8']);
     const d = []; for (let i = 0; i < 26; i++) { const a = PI + i / 25 * PI, q = at(a, R + 0.2); d.push(P('box', i % 2 ? '#ffffff' : '#241348', [q.x, 1.2, q.z], [1.5, 2.6, 0.7], [0, -a + PI / 2, 0])); } L.add(d);
-    L.goal('Збери ноти, що розлетілися', 6); L.say('Увімкни звук на телефоні!'); let i = 0;
+    L.parkour(0, 13); L.goal('Збери ноти, що розлетілися', 6); L.say('Увімкни звук на телефоні!'); let i = 0;
     await L.gather([[-10, 2], [10, 1], [-6, -9], [6, -9], [0, -12], [0, 9]].map(([x, z], k) => ({ x, z, m: L.bob(L.add([P('ball', ['#ffd02e', '#ff5fa8', '#28e0ff'][k % 3], [0, 0, 0], [0.5, 0.38, 0.4], [0, 0, 0.4]), P('box', '#ffffff', [0.42, 0.95, 0], [0.12, 1.8, 0.12]), P('box', '#ffffff', [0.72, 1.65, 0], [0.7, 0.28, 0.12], [0, 0, -0.4])], x, 0.9, z)) })), () => tone([523, 587, 659, 784, 880, 1047][i++], 0, 0.4, 'triangle', 0.2));
     const pads = [['#ff4b4b', 523], ['#ffb52e', 587], ['#19c37d', 659], ['#28b4ff', 784], ['#ff6fd0', 880]].map(([c, f], i) => { const q = at(-PI / 2 + i * PI * 2 / 5, 6); return L.pad(q.x, q.z, c, 1.8, f); });
     L.goal('Повтори мелодію: ставай на кнопки в тому самому порядку', 3); L.say('Стань у центр'); await L.touch([{ x: 0, z: 0 }], { r: 2 }); await L.sequence(pads, [3, 4, 5]);
@@ -228,7 +228,7 @@ BM.LEVELS.push({
   tasks: ['Знайди чотири важелі', 'Перенеси крижинки в машину', 'Розподіли ролі', 'Натисніть чотири кнопки одночасно'], end: 'Вулкан охолов і тепер стріляє лише попкорном!',
   async run(L) {
     const R = 19; L.sky('#ffc9a8', '#f7b08c'); L.arena(R, ['#6d4a55', '#7a5460', '#61414c'], ['#4a2c38', '#331c26', '#8a5a66', '#ff7a3d']);
-    L.add([P('cone', '#5a3440', [0, 4.4, -13], [7, 11, 6.4]), P('cyl', '#ff6a1f', [0, 7.6, -13], [2.1, 0.5, 2]), P('ball', '#ffb52e', [0, 7.8, -13], [1.6, 0.5, 1.5]), P('ball', '#ff6a1f', [1.6, 5.6, -9.6], [0.5, 1.9, 0.35], [-0.6, 0, 0.2]), P('ball', '#ff6a1f', [-1.4, 4.6, -9], [0.45, 2.2, 0.35], [-0.6, 0, -0.1])]); L.obs.push({ x: 0, z: -13, r: 6.4 });
+    L.add([...[0, 1, 2, 3, 4].map(i => P('box', i % 2 ? '#63394a' : '#543040', [0, 0.8 + i * 1.6, -13], [12.6 - i * 2.1, 1.7, 11.4 - i * 1.9])), P('cyl', '#ff6a1f', [0, 7.6, -13], [2.1, 0.5, 2]), P('ball', '#ffb52e', [0, 7.8, -13], [1.6, 0.5, 1.5]), ...[0, 1, 2, 3, 4].flatMap(i => [P('box', '#ff6a1f', [1.2, 0.9 + i * 1.6, -7.25 - i * 0.95], [1, 1.7, 0.2]), P('box', '#ffb52e', [-1.8, 0.9 + i * 1.6, -7.24 - i * 0.95], [0.6, 1.7, 0.2])])]); L.obs.push({ x: 0, z: -13, r: 6.4 });
     L.add([P('box', '#5fb6d9', [0, 1.2, 0], [2.6, 2.4, 2]), P('cyl', '#d9f3ff', [-0.7, 2.9, 0], [0.5, 1.2, 0.5]), P('cyl', '#d9f3ff', [0.7, 2.9, 0], [0.5, 1.2, 0.5]), P('ball', '#ffd02e', [0, 1.4, 1.05], 0.35)]); L.obs.push({ x: 0, z: 0, r: 1.8 }); L.label('Охолоджувач', 0, 4.4, 0, 0.62, '#1c7fb0');
     L.humans.forEach(p => { p.z = 5; });
     let calm = 0; const corn = []; L.tick(dt => { if (Math.random() < dt * (1.4 - calm)) A.burst((Math.random() - 0.5) * 2, 8, -13, ['#ff6a1f', '#ffb52e'], 7, 7); for (const c of corn) { c.v -= 20 * dt; c.m.position.y += c.v * dt; c.m.position.x += c.x * dt; c.m.position.z += c.z * dt; if (c.m.position.y < 0.7) { c.m.position.y = 0.7; c.v = Math.abs(c.v) * 0.4; c.x *= 0.6; c.z *= 0.6; } } });
@@ -236,7 +236,7 @@ BM.LEVELS.push({
     const lava = [[-6, 5], [6.5, -2], [-7, -5], [4, 9]]; for (const [x, z] of lava) { L.add([P('cyl', '#ff6a1f', [0, 0.04, 0], [1.6, 0.08, 1.4]), P('cyl', '#ffc23d', [0.2, 0.07, 0], [0.9, 0.08, 0.8])], x, 0, z); }
     L.tick(() => { for (const p of L.humans) if (!p.air) for (const [x, z] of lava) if (Math.hypot(p.x - x, p.z - z) < 1.5) { p.vy = 9; p.air = true; const d = Math.hypot(p.x - x, p.z - z) || 1; p.vx = (p.x - x) / d * 11; p.vz = (p.z - z) / d * 11; L.say('Ай, гаряче!'); A.tone(700, 0, 0.2, 'sawtooth', 0.08, 300); } });
 
-    L.goal('Знайди чотири важелі. Обходь гарячі калюжі', 4);
+    L.parkour(11.5, -10.5, ['#ff9d3d', '#ffd02e', '#ff6a1f']); L.goal('Знайди чотири важелі. Обходь гарячі калюжі', 4);
     await L.gather([[-15, 3], [15, 2], [-10, 13], [11, 12]].map(([x, z]) => { const m = L.add([P('box', '#8a8fa8', [0, 0.3, 0], [1.4, 0.6, 1])], x, 0, z), h = L.add([P('cyl', '#d9dced', [0, 0.8, 0], [0.12, 1.6, 0.12]), P('ball', '#ff3b3b', [0, 1.7, 0], 0.32)], x, 0.4, z); h.rotation.z = 0.7; return { x, z, h }; }), t => { t.h.rotation.z = -0.7; A.tone(300, 0, 0.15, 'square', 0.1, 500); L.say('Клац!'); });
 
     L.goal('Віднеси три крижинки в охолоджувач', 3); let k = 0;
@@ -269,7 +269,7 @@ BM.LEVELS.push({
     const FEEL = [['😢', 'Сум'], ['😠', 'Злість'], ['😨', 'Страх'], ['😊', 'Радість'], ['😳', 'Сором'], ['😲', 'Подив']], feel = async (who, story, ok) => L.ask({ title: `Що відчуває ${who}?`, text: story, options: shuffle([FEEL.find(f => f[1] === ok), ...shuffle(FEEL.filter(f => f[1] !== ok)).slice(0, 3)]).map(([h, t]) => ({ h, t, ok: t === ok, say: t === ok ? `Так, це ${t.toLowerCase()}. Назвати почуття — вже півділа.` : 'Прочитай ще раз, що сталося.' })) });
     const help = (title, text, opts) => L.ask({ title, text, cols: 1, options: opts.map(([t, ok, say]) => ({ t, ok: !!ok, say })) }), better = (n, k, t) => { mood = k / 4; n.forEach(q => { q.mood = 'cheer'; }); L.step(k); L.yes(t, n[0]); };
 
-    L.goal('Підійди до мешканців острова й допоможи', 4); const ppl = [{ x: -10, z: 3, id: 0 }, { x: 10, z: 3, id: 1 }, { x: -5, z: -5.6, id: 2 }]; let left = ppl, k = 0;
+    L.parkour(-10.5, 11, ['#ffb0d8', '#b48cff', '#8fdcff']); L.goal('Підійди до мешканців острова й допоможи', 4); const ppl = [{ x: -10, z: 3, id: 0 }, { x: 10, z: 3, id: 1 }, { x: -5, z: -5.6, id: 2 }]; let left = ppl, k = 0;
     while (left.length) {
       const s = await L.touch(left, { r: 2.6 }); left = left.filter(q => q !== s);
       if (s.id === 0) { await feel('зайчик', 'Він програв перегони. Вушка опустилися, на очах сльози.', 'Сум'); await help('Як підтримати зайчика?', '', [['Сісти поруч і сказати: «Прикро, коли так. Я з тобою»', 1, 'Зайчик усміхнувся: його почули.'], ['Сказати: «Не плач, це дрібниця!»', 0, 'Для нього це не дрібниця. Спробуй інакше.'], ['Засміятися: «Ти повільний!»', 0, 'Ой, від цього дощ посилився.']]); better([hare], ++k, 'Дощ слабшає!'); }
@@ -298,7 +298,7 @@ BM.LEVELS.push({
     L.tick(dt => { shown += (life - shown) * Math.min(1, dt * 1.5); L.floor.material.color.copy(c0).lerp(c1, shown); A.sky.material.color.copy(s0).lerp(s1, shown); }); const brighter = (k, t) => { life = k / 5; L.yes(t, L.p); };
     L.add([P('box', '#5aa7c9', [0, 0.03, -10], [34, 0.06, 4.4]), P('box', '#c98a4b', [0, 0.12, -10], [2.8, 0.2, 5])]); const bins = [['Папір', '#1f86e8', -6, 'paper'], ['Пластик', '#f2b200', 0, 'plastic'], ['Скло', '#28a745', 6, 'glass']].map(([n, c, x, k]) => { L.add([P('box', c, [0, 1, 0], [1.8, 2, 1.6]), P('box', '#ffffff', [0, 2.1, 0], [2, 0.25, 1.8])], x, 0, -5.4); L.obs.push({ x, z: -5.4, r: 1.3 }); L.label(n, x, 3.5, -5.2, 0.52, c); return { x, z: -3.4, k, n }; });
 
-    L.goal('Підніми сміття й віднеси у правильний бак', 6); const kinds = shuffle([['📰', 'paper', 'Газета'], ['📦', 'paper', 'Коробка'], ['🧴', 'plastic', 'Пляшка від шампуню'], ['🥤', 'plastic', 'Пластиковий стакан'], ['🍯', 'glass', 'Скляна банка'], ['🍾', 'glass', 'Скляна пляшка']]), spots = [[-10, 3], [9, 2], [-4, 8], [5, 9], [-13, 8], [13, 8]]; let left = kinds.map(([e, k, n], i) => ({ x: spots[i][0], z: spots[i][1], k, n, m: L.bob(L.pic(e, spots[i][0], 1, spots[i][1], 1.7)) })), k = 0;
+    L.parkour(0, -14.6); L.goal('Підніми сміття й віднеси у правильний бак', 6); const kinds = shuffle([['📰', 'paper', 'Газета'], ['📦', 'paper', 'Коробка'], ['🧴', 'plastic', 'Пляшка від шампуню'], ['🥤', 'plastic', 'Пластиковий стакан'], ['🍯', 'glass', 'Скляна банка'], ['🍾', 'glass', 'Скляна пляшка']]), spots = [[-10, 3], [9, 2], [-4, 8], [5, 9], [-13, 8], [13, 8]]; let left = kinds.map(([e, k, n], i) => ({ x: spots[i][0], z: spots[i][1], k, n, m: L.bob(L.pic(e, spots[i][0], 1, spots[i][1], 1.7)) })), k = 0;
     while (left.length) { const t = await L.touch(left, { r: 1.7 }); left = left.filter(q => q !== t); t.m.stopBob(); L.carry(t.m, t.by); A.sfx.candy(4); L.say(`${t.n}. Куди?`); for (;;) { const b = await L.touch(bins, { r: 1.7, edge: true, ok: bins.find(b => b.k === t.k) }); if (b.k === t.k) break; L.oops(`${t.n}: це не «${b.n}»`); } L.drop(t.m); t.m.visible = false; L.step(++k); L.yes('Хрум! Смачного, баку!', { x: 0, z: -4 }); } brighter(1, 'Чисто!');
 
     L.goal('Підійди до річки'); await L.touch([{ x: 0, z: -7 }], { r: 2.4 });
@@ -322,13 +322,13 @@ BM.LEVELS.push({
   story: 'Кристали треба повернути на вежу. Їх охороняє Хаосик, монстр, який усе плутає. Але чи справді він злий?',
   tasks: ['Швидкість: смуга перешкод', 'Логіка: механічна загадка', 'Пам’ять: послідовність символів', 'Команда: чотири механізми', 'Творчість: допоможи Хаосику'], end: 'Хаосик більше не заплутаний: тепер у нього є друзі. Світ врятовано!',
   async run(L) {
-    L.sky('#b9a4ff', '#8f7be0'); L.goal('Випробування 1. Швидкість: добіжи до вежі', 5); A.$('jump').hidden = false; L.say('Хаосик чекає на вежі!');
+    L.sky('#b9a4ff', '#8f7be0'); L.goal('Випробування 1. Швидкість: добіжи до вежі', 5); L.say('Хаосик чекає на вежі!');
     L.island(0, 0, 4.5, 0, '#c3a4ff', '#5b3a9e'); const T = -58, R = 17, plate = (x, z, r, y, c, mv) => { const q = { x, z, r, y, dx: 0 }, m = L.add([P('cyl', c, [0, -0.25, 0], [r, 0.5, r]), P('cyl', '#ffffff', [0, 0.01, 0], [r * 0.7, 0.03, r * 0.7])], x, y, z); L.plats.push(q); if (mv) L.tick(() => { const n = x + Math.sin(L.t * mv) * 2.4; q.dx = n - q.x; q.x = n; m.position.x = n; }); q.m = m; return q; };
     const course = [plate(0, -7.4, 1.9, 0.3, '#ff5fa8'), plate(1.8, -11.6, 1.8, 0.8, '#28b4ff'), plate(0, -15.8, 1.9, 1.2, '#ffd02e', 1.1), plate(-1.6, -20, 1.8, 1.6, '#19c37d'), plate(0, -24.6, 2.8, 1.8, '#ffffff'), plate(0, -29.4, 1.9, 1.8, '#ff5fa8', 1.3), plate(1.4, -33.6, 1.8, 1.4, '#28b4ff'), plate(0, -37.6, 1.9, 0.8, '#ffd02e', -1.2)]; L.route = course; course[4].land = () => { L.check = { x: 0, y: 1.8, z: -24.6 }; };
     L.island(0, T, R, 0, '#8f7be0', '#43288f'); const d = []; for (let i = 0; i < 12; i++) { const q = at(i / 12 * PI * 2 + 0.26, R - 0.8); if (q.z > R - 3) continue; d.push(P('cyl', '#e9dfff', [q.x, 1.6, T + q.z], [0.5, 3.2, 0.5]), P('oct', ['#ff5fa8', '#ffd02e', '#28e0ff', '#19c37d'][i % 4], [q.x, 3.9, T + q.z], [0.5, 0.8, 0.5])); L.obs.push({ x: q.x, z: T + q.z, r: 0.6 }); }
     d.push(P('cyl', '#d9c7f5', [0, 0.4, T - 8], [3, 0.8, 3]), P('cyl', '#ffffff', [0, 1, T - 8], [2.2, 0.5, 2.2])); L.add(d); L.obs.push({ x: 0, z: T - 8, r: 3 });
     const ch = L.npc('chaos', 0, T - 8, 1.25); ch.m.scale.setScalar(1.35); const gem = L.add([P('oct', '#b48cff', [0, 0, 0], [1, 1.7, 1])], 0, 6.6, T - 8); L.tick(() => { gem.rotation.y = L.t; });
-    await L.touch([{ x: 0, z: T + 13 }], { r: 3 }); L.check = { x: 0, y: 0, z: T + 9 }; A.$('jump').hidden = true; L.step(1); L.yes('Випробування 1 пройдено!', L.p);
+    await L.touch([{ x: 0, z: T + 13 }], { r: 3 }); L.check = { x: 0, y: 0, z: T + 9 }; L.step(1); L.yes('Випробування 1 пройдено!', L.p);
 
     L.goal('Випробування 2. Логіка: увімкни всі ліхтарі', 5); L.step(1); L.say('Хаосик: «Ха! Я все переплутав!»'); await L.touch([{ x: -7, z: T + 3 }], { r: 2 });
     await L.panel('Механічна загадка', 'Кожна кнопка перемикає свій ліхтар і сусідні. Запали всі п’ять.', '<div class="opts2" style="grid-template-columns:repeat(5,1fr)"></div>', (b, close, msg) => {

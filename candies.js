@@ -4,7 +4,7 @@ window.BM = window.BM || {};
 BM.Candies = function (scene) {
   const P = BM.part, C = BM.CFG;
   const wrap = BM.merge([
-    P('low', '#ffffff', [0, 0, 0], 0.34),
+    P('ball', '#ffffff', [0, 0, 0], 0.34),
     P('ring', '#fff7a8', [0, 0, 0], [0.33, 0.33, 0.4], [0, 0.6, 0]),
     P('cone', '#ffffff', [-0.45, 0, 0], [0.22, 0.32, 0.22], [0, 0, -Math.PI / 2]),
     P('cone', '#ffffff', [0.45, 0, 0], [0.22, 0.32, 0.22], [0, 0, Math.PI / 2])

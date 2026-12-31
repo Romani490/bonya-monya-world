@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id), C = BM.CFG, P = BM.part, V3 = THREE.Vector3;
 const store = { get() { try { return JSON.parse(localStorage.getItem('bm-world') || '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('bm-world', JSON.stringify(v)); } catch {} } };
 const saved = store.get();
-const opt = { play: saved.play || ['bonya'], bots: saved.bots !== false, back: !!saved.back, mute: !!saved.mute, crystals: saved.crystals || {}, xp: saved.xp || {}, all: !!saved.all };
+const opt = { play: saved.play || ['bonya'], bots: saved.bots !== false, back: !!saved.back, mute: !!saved.mute, crystals: saved.crystals || {}, xp: saved.xp || {}, all: !!saved.all, coins: saved.coins || 0, own: saved.own || [], wear: saved.wear || {}, ach: saved.ach || [], stat: saved.stat || {} };
 const save = () => store.set(opt);
 
 /* ---------- Сцена ---------- */
@@ -47,6 +47,7 @@ const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); 
       x.fillStyle = '#ff9d00'; x.beginPath(); x.arc(X(px), X(pz), 3, 0, 7); x.fill();
     }
   });
+  { const small = document.createElement('canvas'); small.width = small.height = 150; const q = small.getContext('2d'); q.drawImage(t.image, 0, 0, 150, 150); t.image = small; t.magFilter = THREE.NearestFilter; t.needsUpdate = true; }
   const R = C.arenaR + 1.2, g = new THREE.Mesh(new THREE.CircleGeometry(R, 72), new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 }));
   g.rotation.x = -Math.PI / 2; g.receiveShadow = true; candyWorld.add(g);
 }
@@ -73,15 +74,16 @@ const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); 
     for (let i = 0; i < 6; i++) d.push(P('cyl', '#ffd02e', [t.x + Math.cos(i * 1.047) * t.r, 0.2, t.z + Math.sin(i * 1.047) * t.r], [0.13, 0.5, 0.13]));
   }
   // замок удалині
-  const T = (x, z, r, h, c) => d.push(P('cyl', '#f3e4ff', [x, h / 2 - 3, z], [r, h, r]), P('cone', c, [x, h - 3 + r * 1.3, z], [r * 1.35, r * 2.8, r * 1.35]), P('ball', '#7a5fc0', [x, h - 6, z + r], [r * 0.25, r * 0.4, 0.1]));
+  const T = (x, z, r, h, c) => d.push(P('box', '#f3e4ff', [x, h / 2 - 3, z], [r * 1.8, h, r * 1.8]), ...[0, 1, 2, 3].map(i => P('box', c, [x, h - 2.6 + i * r * 0.62, z], [r * (2.3 - i * 0.6), r * 0.64, r * (2.3 - i * 0.6)])), P('ball', '#7a5fc0', [x, h - 6, z + r], [r * 0.25, r * 0.4, 0.1]));
   T(0, -66, 4.5, 24, '#a24be8'); T(-8, -62, 3, 16, '#ff6fb0'); T(8, -62, 3, 16, '#ff6fb0'); T(-15, -60, 2.4, 11, '#7f6bff'); T(15, -60, 2.4, 11, '#7f6bff');
   d.push(P('box', '#e9d5fb', [0, 1, -60], [30, 8, 4]), P('cyl', '#7ed957', [0, -4, -62], [26, 2, 14]), P('cone', '#9a62c4', [0, -14, -62], [25, 18, 13], [Math.PI, 0, 0]));
   // літаючі острівці та хмари
   for (const [x, y, z, r] of [[-38, 4, -30, 6], [40, 8, -34, 7], [-46, -6, 6, 7], [48, -5, 4, 6]]) d.push(P('cyl', '#7ed957', [x, y, z], [r, 1, r]), P('cone', '#b67bd6', [x, y - r * 0.8, z], [r * 0.95, r * 1.5, r * 0.95], [Math.PI, 0, 0]), P('low', '#ff8cc6', [x - 1, y + 3, z], 2.2), P('low', '#ffb0d8', [x + 1.6, y + 2.2, z + 0.5], 1.6), P('cyl', '#a8693a', [x, y + 1, z], [0.4, 2, 0.4]));
-  const m = BM.mesh(d); m.receiveShadow = true; candyWorld.add(m);
+  const m = BM.mesh(d); m.material = BM.vox; m.receiveShadow = true; candyWorld.add(m);
 }
 const clouds = new THREE.Mesh(BM.merge([[-30, 17, -48], [28, 21, -55], [-52, 12, -20], [54, 14, -18], [-24, -14, 24], [30, -16, 18], [0, -22, 34], [-44, -18, -6], [46, -20, -8]].flatMap(([x, y, z]) => [[0, 0, 0, 5], [5, -0.8, 0.5, 3.6], [-5, -1, 0, 3.8], [2, 1.8, -1, 3.4]].map(q => P('low', '#ffffff', [x + q[0], y + q[1], z + q[2]], [q[3], q[3] * 0.68, q[3] * 0.8])))), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }));
 scene.add(clouds);
+{ const s = new THREE.Mesh(BM.geo.box, new THREE.MeshBasicMaterial({ color: '#fff3a8', fog: false })); s.scale.setScalar(16); s.position.set(-70, 62, -130); s.lookAt(0, 0, 0); scene.add(s); }
 
 const beds = BM.TRAMPOLINES.map(t => { const m = new THREE.Mesh(BM.geo.cyl, new THREE.MeshStandardMaterial({ color: '#ffd02e', roughness: 0.5 })); m.position.set(t.x, 0.4, t.z); m.scale.set(t.r * 0.93, 0.08, t.r * 0.93); m.receiveShadow = true; candyWorld.add(m); return m; });
 const crystal = new THREE.Mesh(BM.geo.oct, new THREE.MeshStandardMaterial({ color: '#c08bff', emissive: '#a13cff', emissiveIntensity: 0.45, roughness: 0.15, flatShading: true }));
@@ -109,7 +111,7 @@ const tone = (f, t = 0, d = 0.12, type = 'triangle', v = 0.13, to) => {
   o.type = type; o.frequency.setValueAtTime(f, s); if (to) o.frequency.exponentialRampToValueAtTime(to, s + d);
   g.gain.setValueAtTime(v, s); g.gain.exponentialRampToValueAtTime(0.001, s + d); o.connect(g).connect(ac.destination); o.start(s); o.stop(s + d);
 };
-const wake = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch {} };
+const wake = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch {} };
 const sfx = {
   candy: n => tone(520 + (n % 10) * 45, 0, 0.09), gold: () => [784, 988, 1319].forEach((f, i) => tone(f, i * 0.06, 0.14)),
   bounce: () => tone(180, 0, 0.32, 'sine', 0.25, 760), eat: () => { tone(330, 0, 0.12, 'square', 0.07, 660); tone(880, 0.12, 0.18); },
@@ -165,7 +167,7 @@ $('mute').onclick = () => { opt.mute = !opt.mute; wake(); save(); paintMenu(); }
 
 const toast = t => { const e = $('toast'); e.textContent = t; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); };
 
-const hideAll = () => { for (const id of ['menu', 'map', 'intro', 'won', 'hud', 'goal', 'jump', 'task', 'results', 'paused']) $(id).hidden = true; };
+const hideAll = () => { for (const id of ['menu', 'map', 'intro', 'won', 'hud', 'goal', 'jump', 'dance', 'purse', 'tomap', 'way', 'stick', 'closet', 'task', 'results', 'paused']) $(id).hidden = true; $('mute').hidden = false; $('toast').classList.remove('show'); };
 const toMenu = () => {
   state = 'menu'; paused = false; players = []; hideAll(); $('menu').hidden = false; $('count').textContent = ''; candyWorld.visible = true;
   heroes.forEach((p, i) => { Object.assign(p, { active: false, alive: false, x: (i - 1.5) * 2.1, y: 0, z: MENU_Z, n: 0, scale: 1, shown: 1, yaw: (1.5 - i) * 0.12 }); p.g.visible = true; p.bubble.visible = p.ring.visible = false; p.tag.hidden = true; BM.setCostume(p.g, 0); });
@@ -228,21 +230,23 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
 
 /* палець або миша: джойстик з'являється там, де торкнулися; двоє гравців ділять екран навпіл */
-const sticks = new Map(), view = $('view');
+const sticks = new Map(), view = $('view'), look = { yaw: 0, pitch: 0.42, idle: 9 };
 view.addEventListener('pointerdown', e => {
   if (state !== 'play' && state !== 'count' && state !== 'adv') return; wake();
   const humans = players.filter(p => !p.bot), who = humans.length > 1 && e.clientX > innerWidth / 2 ? 1 : 0;
+  if (state === 'adv' && humans.length === 1 && e.clientX > innerWidth * 0.5) { try { view.setPointerCapture(e.pointerId); } catch {} sticks.set(e.pointerId, { look: true, lx: e.clientX, ly: e.clientY, x: 0, y: 0 }); return; }
   try { view.setPointerCapture(e.pointerId); } catch {}
   sticks.set(e.pointerId, { who: humans[who], x0: e.clientX, y0: e.clientY, x: 0, y: 0 }); drawStick();
 });
 view.addEventListener('pointermove', e => {
   const s = sticks.get(e.pointerId); if (!s) return;
+  if (s.look) { look.yaw -= (e.clientX - s.lx) * 0.0085; look.pitch = Math.max(0.12, Math.min(1.15, look.pitch + (e.clientY - s.ly) * 0.005)); s.lx = e.clientX; s.ly = e.clientY; look.idle = 0; return; }
   let dx = e.clientX - s.x0, dy = e.clientY - s.y0; const d = Math.hypot(dx, dy), m = 54;
   if (d > m) { s.x0 += dx * (1 - m / d); s.y0 += dy * (1 - m / d); dx *= m / d; dy *= m / d; }
   s.x = dx / m; s.y = dy / m; drawStick();
 });
 for (const ev of ['pointerup', 'pointercancel']) view.addEventListener(ev, e => { sticks.delete(e.pointerId); drawStick(); });
-const drawStick = () => { const s = [...sticks.values()][0], e = $('stick'); e.hidden = !s; if (s) { e.style.left = s.x0 + 'px'; e.style.top = s.y0 + 'px'; e.firstElementChild.style.transform = `translate(${s.x * 40}px,${s.y * 40}px)`; } };
+const drawStick = () => { const s = [...sticks.values()].find(q => !q.look), e = $('stick'); e.classList.toggle('ghost', !s); e.hidden = !s && state !== 'adv'; if (!s) { e.style.left = e.style.top = ''; e.firstElementChild.style.transform = ''; } if (s) { e.style.left = s.x0 + 'px'; e.style.top = s.y0 + 'px'; e.firstElementChild.style.transform = `translate(${s.x * 40}px,${s.y * 40}px)`; } };
 
 const readHuman = p => {
   let sets = [p.h.keys]; if (opt.play.length === 1) sets = [p.h.keys, BM.HEROES[0].keys, BM.HEROES[1].keys]; // сам гравець може грати і WASD, і стрілками
@@ -317,7 +321,9 @@ const step = dt => {
 
 /* ---------- Малювання ---------- */
 const camPos = new V3(0, 8, 20), camAt = new V3(0, 1, 0), wantPos = new V3(), wantAt = new V3(), tmp = new V3();
+const setFov = v => { if (camera.fov !== v) { camera.fov = v; camera.updateProjectionMatrix(); } };
 const placeCamera = dt => {
+  let quick = 4.5; if (!(state === 'adv' && players.length === 1)) setFov(45);
   const asp = camera.aspect, tan = Math.tan(camera.fov * Math.PI / 360);
   if (state === 'menu') {
     // герої стоять на краю острова, а зображення зсунуте так, щоб вони були між назвою та панеллю
@@ -326,6 +332,8 @@ const placeCamera = dt => {
     const d = Math.max(9, (side ? 20 : 9) / (2 * tan * asp), 2.6 * Hh / (Math.max(60, bot - top) * 2 * tan));
     wantAt.set(0, 1.25, MENU_Z); wantPos.set(0, 1.25 + d * 0.16, MENU_Z + d);
     camera.setViewOffset(W, Hh, side ? W * 0.27 : 0, Hh / 2 - (top + bot) / 2, W, Hh);
+  } else if (state === 'adv' && players.length === 1) {
+    camera.clearViewOffset(); BM.adv.view(wantPos, wantAt, asp); quick = 14; setFov(58);
   } else {
     camera.clearViewOffset();
     const t = players.filter(p => !p.bot && (p.alive || p.gone < 1.2)), f = t.length ? t : players;
@@ -335,7 +343,7 @@ const placeCamera = dt => {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, up = state === 'adv' ? BM.adv.camY() : f.length === 1 ? Math.min(6, f[0].alive ? f[0].y : 0) * 0.45 : 0;
     wantAt.set(cx, 1 + up, cz); wantPos.set(cx, 1 + up + d * 0.76, cz + d * 0.65);
   }
-  const k = dt ? 1 - Math.exp(-dt * 4.5) : 1; camPos.lerp(wantPos, k); camAt.lerp(wantAt, k); camera.position.copy(camPos); camera.lookAt(camAt);
+  const k = dt ? 1 - Math.exp(-dt * quick) : 1; camPos.lerp(wantPos, k); camAt.lerp(wantAt, k); camera.position.copy(camPos); camera.lookAt(camAt);
 };
 const draw = dt => {
   time += dt; fallTex.offset.y = time * 0.7 % 1; clouds.position.x = Math.sin(time * 0.05) * 6;
@@ -360,10 +368,10 @@ const draw = dt => {
       let c = p.h.color; if (solo && p !== solo && solo.alive) c = p.scale >= solo.scale * C.eatRatio ? '#ff1f3d' : solo.scale >= p.scale * C.eatRatio ? '#17d34f' : '#ffffff';
       p.ring.material.color.set(c); p.ring.position.set(p.x, state === 'adv' ? p.gy + 0.05 : 0.04, p.z); p.ring.scale.setScalar(p.shown * 1.05);
     }
-    p.tag.hidden = !show;
+    p.tag.hidden = !show || (state === 'adv' && p === solo);
     if (show) { tmp.set(p.x, p.y + 2.45 * p.shown, p.z).project(camera); p.tag.textContent = state === 'adv' ? p.h.name : p.h.name + ' ' + p.n; p.tag.style.transform = `translate(${(tmp.x + 1) / 2 * innerWidth}px,${(1 - tmp.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
   }
-  placeCamera(dt); camera.updateMatrixWorld(); renderer.render(scene, camera);
+  placeCamera(dt); camera.updateMatrixWorld(); if (state === 'adv') BM.adv.overlay(camera); renderer.render(scene, camera);
 };
 const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
@@ -371,7 +379,7 @@ addEventListener('resize', resize); resize();
 /* ---------- Доступ для карти та рівнів 2–10 (levels.js, adventures.js) ---------- */
 BM.app = {
   $, scene, sky, sun, candyWorld, heroes, opt, save, toast, burst, sfx, tone, wake, canvasTex, hideAll, toMenu, startRound, readHuman, CONFETTI,
-  clearInput() { sticks.clear(); down.clear(); $('stick').hidden = true; },
+  look, down, clearInput() { sticks.clear(); down.clear(); drawStick(); },
   get players() { return players; }, set players(v) { players = v; },
   get state() { return state; }, set state(v) { state = v; paused = false; }
 };
@@ -382,5 +390,5 @@ const frame = t => { requestAnimationFrame(frame); const dt = Math.min(0.1, (t -
 paintMenu(); toMenu(); placeCamera(0); camPos.copy(wantPos); camAt.copy(wantAt); requestAnimationFrame(frame);
 
 /* для перевірок: BM.debug.step(1/60), BM.debug.heroes */
-BM.debug = { step, draw, heroes, candies, opt, get state() { return state; }, get left() { return left; } };
+BM.debug = { renderer, step, draw, heroes, candies, opt, get state() { return state; }, get left() { return left; } };
 }

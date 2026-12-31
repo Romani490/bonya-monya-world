@@ -14,7 +14,7 @@ BM.HEROES = [
 
 /* ---------- Злиття геометрії: багато форм в одну сітку з кольорами вершин ---------- */
 BM.geo = {
-  ball: new THREE.SphereGeometry(1, 22, 16), low: new THREE.SphereGeometry(1, 12, 9),
+  ball: new THREE.SphereGeometry(1, 22, 16), low: new THREE.BoxGeometry(1.7, 1.7, 1.7),
   cone: new THREE.ConeGeometry(1, 1, 18), cyl: new THREE.CylinderGeometry(1, 1, 1, 22),
   box: new THREE.BoxGeometry(1, 1, 1), ico: new THREE.IcosahedronGeometry(1, 0),
   ring: new THREE.TorusGeometry(1, 0.16, 10, 36), oct: new THREE.OctahedronGeometry(1, 0)
@@ -37,6 +37,13 @@ BM.merge = function (parts) {
   return g;
 };
 BM.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 });
+/* матеріал блокового світу: дрібні пікселі, як на кубиках */
+BM.vox = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+BM.pixelate = m => { m.onBeforeCompile = s => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPx;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 pxq = vec4(transformed - objectNormal * 0.03, 1.0);\n#ifdef USE_INSTANCING\npxq = instanceMatrix * pxq;\n#endif\nvPx = pxq.xyz;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPx;').replace('#include <color_fragment>', '#include <color_fragment>\nvec3 pxc = mod(floor(vPx * 3.0), 61.0);\nfloat pxh = fract(sin(dot(pxc, vec3(12.99, 78.23, 37.72))) * 4375.85);\ndiffuseColor.rgb *= 0.88 + 0.2 * pxh;');
+}; return m; };
+BM.pixelate(BM.vox);
 BM.mesh = function (parts, shadow) {
   const m = new THREE.Mesh(BM.merge(parts), BM.mat);
   m.castShadow = shadow !== false; return m;

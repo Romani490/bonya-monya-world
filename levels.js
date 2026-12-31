@@ -14,27 +14,31 @@ const gemSvg = (c, s) => `<svg viewBox="0 0 60 60" width="${s}" height="${s}" ar
 /* ================= Карта ================= */
 const isOpen = i => opt.all || i === 0 || i === 1 || opt.crystals[i - 1] > 0;
 let chosen = 0;
-const toMap = () => {
-  stop(); A.toMenu(); $('menu').hidden = true; $('map').hidden = false;
+const toHub = () => { start(-1); };
+const paintMap = () => {
   const got = BM.LEVELS.filter((_, i) => opt.crystals[i]).length;
   $('hero').textContent = 'Герой: ' + opt.play.map(id => BM.HEROES.find(h => h.id === id).name).join(', ');
   $('nodes').innerHTML = BM.LEVELS.map((l, i) => { const o = isOpen(i), n = opt.crystals[i] || 0; return `<button class="node" data-i="${i}" style="--c:${l.color}" ${o ? '' : 'disabled'}><span class="em">${o ? l.pic : '🔒'}</span><span><b>${i + 1}. ${l.name}</b><small>${l.sub}</small></span>${n ? `<i class="got">${gemSvg(l.color, 34)}<em>${'★'.repeat(n)}</em></i>` : ''}</button>`; }).join('');
   $('skills').innerHTML = `<b>Кристали: ${got} з ${BM.LEVELS.length}</b>` + Object.entries(SKILLS).map(([k, c]) => `<div><span>${k}</span><i style="--w:${Math.min(100, (opt.xp[k] || 0) / 12 * 100)}%;--c:${c}"></i></div>`).join('');
-  $('all').checked = opt.all;
+  $('all').checked = opt.all; $('badges').innerHTML = BM.badgeList();
 };
 $('nodes').onclick = e => { const b = e.target.closest('.node'); if (b && !b.disabled) { A.wake(); A.sfx.tick(); intro(+b.dataset.i); } };
-$('all').onchange = e => { opt.all = e.target.checked; A.save(); toMap(); };
+$('all').onchange = e => { opt.all = e.target.checked; A.save(); paintMap(); if (L && L.i < 0) { start(-1); openMap(); } };
 $('hero').onclick = () => { stop(); A.toMenu(); };
+const openMap = () => { if (!L) return; paintMap(); $('map').hidden = false; $('map').scrollTop = 0; L.busy = true; };
+$('tomap').onclick = () => { A.sfx.tick(); openMap(); };
+$('mapx').onclick = () => { $('map').hidden = true; if (L) L.busy = false; };
 const intro = i => {
   chosen = i; const l = BM.LEVELS[i];
   $('inum').textContent = 'Рівень ' + (i + 1); $('inum').style.background = l.color; $('iname').textContent = l.sub; $('istory').textContent = l.story;
   $('itasks').innerHTML = l.tasks.map(t => `<li>${t}</li>`).join('');
-  document.querySelector('#intro .opts').hidden = i !== 0; $('intro').hidden = false; $('intro').scrollTop = 0;
+  document.querySelector('#intro .opts').hidden = i !== 0; $('intro').hidden = false; if (L) L.busy = true; $('intro').scrollTop = 0;
 };
 $('go').onclick = () => { A.wake(); play(chosen); };
-$('iback').onclick = () => { $('intro').hidden = true; };
-$('start').onclick = $('change').onclick = $('quit').onclick = $('wmap').onclick = () => { A.wake(); toMap(); };
-$('next').onclick = () => { const i = chosen + 1; toMap(); if (i < BM.LEVELS.length) intro(i); };
+$('iback').onclick = () => { $('intro').hidden = true; if (L) L.busy = !$('map').hidden; };
+$('start').onclick = $('change').onclick = $('quit').onclick = $('wmap').onclick = () => { A.wake(); if (L && L.i < 0 && !$('paused').hidden) { stop(); A.toMenu(); } else toHub(); };
+BM.openIntro = i => intro(i); BM.isOpen = isOpen;
+$('next').onclick = () => { const i = chosen + 1; toHub(); if (i < BM.LEVELS.length) intro(i); };
 const play = i => { chosen = i; if (i === 0) { stop(); A.startRound(); } else start(i); };
 
 /* Нагорода: найкращий результат зберігається, досвід росте лише за покращення */
@@ -46,39 +50,38 @@ BM.reward = (i, stars) => {
 let L = null, camBase = 0;
 const never = () => new Promise(() => {});
 const beamMat = new THREE.MeshBasicMaterial({ color: '#ffe14d', transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide });
-const arrowGeo = new THREE.ConeGeometry(0.42, 1.1, 4), arrowMat = new THREE.MeshBasicMaterial({ color: '#ffd02e' });
-const beamGeo = new THREE.CylinderGeometry(0.9, 1.1, 7, 20, 1, true);
+const beamGeo = new THREE.CylinderGeometry(1, 1, 14, 4, 1, true);
 
 function start(i) {
   stop(); A.clearInput(); A.hideAll();
-  const def = BM.LEVELS[i], g = new THREE.Group();
+  const def = i < 0 ? BM.HUB : BM.LEVELS[i], g = new THREE.Group();
   A.candyWorld.visible = false; A.scene.add(g);
   const humans = [];
   for (const h of A.heroes) {
     const on = opt.play.includes(h.h.id);
     Object.assign(h, { active: on, alive: on, bot: !on, x: 0, y: 0, z: 0, gy: 0, vx: 0, vy: 0, vz: 0, ix: 0, iz: 0, n: 0, scale: 1, shown: 1, yaw: Math.PI, safe: 0, gone: 0, air: false, mood: null, boost: 0, on: null, follow: null, goal: null });
-    h.g.visible = on; h.bubble.visible = false; h.tag.hidden = true;
-    const c = Object.keys(opt.crystals).length; BM.setCostume(h.g, c >= 8 ? 4 : c >= 6 ? 3 : c >= 4 ? 2 : c >= 2 ? 1 : 0);
+    h.g.visible = on; h.bubble.visible = h.ring.visible = false; h.tag.hidden = true;
+    BM.setCostume(h.g, 0); if (on) BM.dress(h.g, opt.wear);
     if (on) humans.push(h);
   }
   humans.forEach((p, k) => { p.x = (k - (humans.length - 1) / 2) * 1.8; });
-  A.players = humans; A.state = 'adv'; camBase = 0;
-  $('hud').hidden = $('goal').hidden = false; $('timer').hidden = $('chips').hidden = true; $('gtext').textContent = ''; $('gdots').innerHTML = '';
+  A.players = humans; A.state = 'adv'; camBase = 0; A.clearInput();
+  $('hud').hidden = $('goal').hidden = $('jump').hidden = $('dance').hidden = $('purse').hidden = false; $('timer').hidden = $('chips').hidden = $('mute').hidden = true; $('tomap').hidden = i >= 0; $('quit').textContent = i < 0 ? 'Змінити героя' : 'Вийти до хабу'; BM.paintCoins(); Object.assign(A.look, { yaw: 0, pitch: 0.42, idle: 9 }); $('gtext').textContent = ''; $('gdots').innerHTML = '';
   L = makeLevel(i, def, g, humans);
-  L.arrow = new THREE.Mesh(arrowGeo, arrowMat); L.arrow.visible = false; L.g.add(L.arrow);
-  const me = L; def.run(L).then(() => { if (L === me) finish(); }).catch(e => { console.error('Рівень ' + (i + 1), e); if (L === me) { A.toast('Ой, щось зламалося'); toMap(); } });
+  const me = L; def.run(L).then(() => { if (L === me) finish(); }).catch(e => { console.error('Рівень ' + (i + 1), e); if (L === me) { A.toast('Ой, щось зламалося'); if (i >= 0) toHub(); } });
 }
 function stop() {
   if (!L) return; L.dead = true; A.scene.remove(L.g);
-  L.g.traverse(o => { if (o.isMesh && !Object.values(BM.geo).includes(o.geometry) && o.geometry !== beamGeo && o.geometry !== arrowGeo) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); });
+  L.g.traverse(o => { if (o.isMesh && !Object.values(BM.geo).includes(o.geometry) && o.geometry !== beamGeo) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); });
+  for (const h of A.heroes) BM.dress(h.g, {});
   A.sky.material.color.set('#ffffff'); A.scene.fog.color.set('#a9e2ff'); A.sun.position.set(-14, 34, 16); A.sun.target.position.set(0, 0, 0); A.candyWorld.visible = true;
-  $('task').hidden = $('jump').hidden = $('goal').hidden = true; L = null; A.clearInput();
+  for (const id of ['task', 'jump', 'goal', 'dance', 'purse', 'tomap', 'way', 'closet']) $(id).hidden = true; L = null; A.clearInput();
 }
 function finish() {
-  const l = BM.LEVELS[chosen], stars = L.miss <= 3 ? 3 : L.miss <= 8 ? 2 : 1; BM.reward(chosen, stars); A.sfx.win(); $('toast').classList.remove('show');
-  $('hud').hidden = $('goal').hidden = $('jump').hidden = true; L.frozen = true; L.humans.forEach(p => { p.mood = 'cheer'; A.burst(p.x, p.y + 2, p.z, A.CONFETTI, 40, 8); });
+  const l = BM.LEVELS[chosen], stars = L.miss <= 3 ? 3 : L.miss <= 8 ? 2 : 1; BM.reward(chosen, stars); A.sfx.win(); $('toast').classList.remove('show'); BM.earn(stars * 10); BM.stat('stars3', stars === 3 ? 1 : 0); if (chosen === 3 && !L.falls) BM.badge('fly');
+  for (const id of ['hud', 'goal', 'jump', 'dance', 'way', 'stick']) $(id).hidden = true; L.frozen = true; L.humans.forEach(p => { p.mood = 'cheer'; A.burst(p.x, p.y + 2, p.z, A.CONFETTI, 40, 8); });
   $('wgem').innerHTML = gemSvg(l.color, 110); $('wname').textContent = l.gem + '!'; $('wtext').textContent = l.end || 'Рівень пройдено.';
-  $('wxp').innerHTML = `<span class="stars">${'★'.repeat(stars)}<s>${'★'.repeat(3 - stars)}</s></span>` + l.skills.map(k => `<span class="tag" style="--c:${SKILLS[k]}">${k}</span>`).join('');
+  $('wxp').innerHTML = `<span class="stars">${'★'.repeat(stars)}<s>${'★'.repeat(3 - stars)}</s></span>` + `<span class="tag coin">+${stars * 10} монет</span>` + l.skills.map(k => `<span class="tag" style="--c:${SKILLS[k]}">${k}</span>`).join('');
   $('next').textContent = chosen + 1 < BM.LEVELS.length ? 'Наступний рівень' : 'Подивитися на карту';
   const me = L; setTimeout(() => { if (L === me && A.state === 'adv') { $('won').hidden = false; $('won').scrollTop = 0; } }, 1500);
 }
@@ -99,15 +102,16 @@ function makeLevel(i, def, g, humans) {
     sky(c, fog) { A.sky.material.color.set(c); A.scene.fog.color.set(fog || c); },
     arena(R, cols, rim) {
       me.clampR = R; me.plats.push({ x: 0, z: 0, r: R + 2, y: 0 });
-      const t = A.canvasTex(512, 512, x => { x.fillStyle = cols[0]; x.fillRect(0, 0, 512, 512); for (let k = 0; k < 190; k++) { x.fillStyle = cols[1 + k % (cols.length - 1)]; x.beginPath(); x.ellipse(Math.random() * 512, Math.random() * 512, 6 + Math.random() * 20, 5 + Math.random() * 12, Math.random() * 3, 0, 7); x.fill(); } });
-      const m = new THREE.Mesh(new THREE.CircleGeometry(R + 1.2, 64), new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 })); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; g.add(m); me.floor = m;
-      const d = [P('cyl', rim[0], [0, -1.55, 0], [R + 1.2, 3, R + 1.2]), P('cone', rim[1], [0, -11, 0], [R + 0.8, 16, R + 0.8], [Math.PI, 0, 0])];
-      for (let k = 0; k < 34; k++) { const a = k / 34 * Math.PI * 2; d.push(P('low', rim[2 + k % 2], [Math.cos(a) * (R + 1.2), 0, Math.sin(a) * (R + 1.2)], [1.2, 0.7, 1.2])); }
-      me.add(d);
+      const S = 2, top = [], low = [], o = new THREE.Object3D(), c = new THREE.Color(), n = Math.ceil((R + 2) / S);
+      for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { const d = hyp(a * S, b * S); if (d > R + 1.6) continue; top.push([a * S, b * S, d]); for (let k = 1; k < 6; k++) if (d < R + 1.4 - k * k * 0.75 - (a * 7 + b * 13 & 3)) low.push([a * S, -0.6 - k * S + 0.2, b * S, k]); }
+      const inst = (list, h, col) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(S, h, S), BM.pixelate(new THREE.MeshStandardMaterial({ roughness: 0.95 })), list.length); list.forEach((q, k) => { col(q, k, o, c); o.updateMatrix(); m.setMatrixAt(k, o.matrix); m.setColorAt(k, c); }); m.receiveShadow = true; m.frustumCulled = false; g.add(m); return m; };
+      me.floor = inst(top, 1.2, (q, k, o, c) => { o.position.set(q[0], -0.6, q[1]); c.set(q[2] > R - 0.4 ? rim[2 + (k & 1)] : cols[Math.floor(Math.abs(Math.sin(q[0] * 1.7 + q[1] * 2.3)) * 2.99) % cols.length]); });
+      inst(low, S, (q, k, o, c) => { o.position.set(q[0], q[1], q[2]); c.set(rim[q[3] > 2 ? 1 : 0]); });
     },
-    island(x, z, r, y, top, side) { const p = { x, z, r, y }; me.plats.push(p); me.add([P('cyl', top, [x, y - 0.4, z], [r, 0.8, r]), P('cone', side, [x, y - 0.8 - r * 0.6, z], [r * 0.95, r * 1.2, r * 0.95], [Math.PI, 0, 0])]); return p; },
-    add(parts, x, y, z, shadow) { const m = BM.mesh(parts, shadow); m.receiveShadow = true; m.position.set(x || 0, y || 0, z || 0); g.add(m); return m; },
-    tree(x, z, c, s = 1) { me.obs.push({ x, z, r: 0.75 * s }); return [P('cyl', '#9a5b2e', [x, 1.1 * s, z], [0.32 * s, 2.2 * s, 0.32 * s]), P('low', c, [x, 3.1 * s, z], [1.7 * s, 1.6 * s, 1.7 * s]), P('low', c, [x + 0.7 * s, 2.5 * s, z + 0.4 * s], 1.05 * s), P('low', c, [x - 0.8 * s, 2.6 * s, z + 0.2 * s], 1.1 * s)]; },
+    island(x, z, r, y, top, side) { const p = { x, z, r, y }; me.plats.push(p); const d = []; for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { const q = hyp(a, b); if (q > r) continue; if ((a + b) % 2 === 0 || r < 3) d.push(P('box', top, [x + a, y - 0.5, z + b], [1, 1, 1])); else d.push(P('box', '#' + new THREE.Color(top).multiplyScalar(0.93).getHexString(), [x + a, y - 0.5, z + b], [1, 1, 1])); }
+      for (let k = 1; k * 1.3 < r; k++) { const w = r - k * 1.3; d.push(P('box', side, [x, y - 0.6 - k * 1.1, z], [w * 1.9, 1.2, w * 1.2]), P('box', side, [x, y - 0.6 - k * 1.1, z], [w * 1.2, 1.2, w * 1.9])); } me.add(d); return p; },
+    add(parts, x, y, z, shadow) { const m = BM.mesh(parts, shadow); m.material = BM.vox; m.receiveShadow = true; m.position.set(x || 0, y || 0, z || 0); g.add(m); return m; },
+    tree(x, z, c, s = 1) { me.obs.push({ x, z, r: 0.75 * s }); const k = '#' + new THREE.Color(c).multiplyScalar(0.86).getHexString(); return [P('box', '#8a5230', [x, 1.2 * s, z], [0.8 * s, 2.4 * s, 0.8 * s]), P('box', k, [x, 2.7 * s, z], [3.2 * s, 1.1 * s, 3.2 * s]), P('box', c, [x, 3.7 * s, z], [2.4 * s, 1.1 * s, 2.4 * s]), P('box', c, [x, 4.6 * s, z], [1.3 * s, 0.8 * s, 1.3 * s])]; },
     /* плоска картинка (емодзі або напис), завжди повернута до камери */
     pic(e, x, y, z, s) {
       const t = A.canvasTex(128, 128, c => { c.font = '100px "Apple Color Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(e, 64, 70); });
@@ -125,6 +129,12 @@ function makeLevel(i, def, g, humans) {
     },
     hit(p, type) { p.lit = 1; A.tone(p.f, 0, 0.45, type || 'triangle', 0.2); A.burst(p.x, (p.y || 0) + 0.5, p.z, '#ffffff', 5, 3); },
 
+    /* монети: [x, y, z] */
+    coins(list) { for (const [x, y, z] of list) { const m = me.add([P('cyl', '#ffc400', [0, 0, 0], [0.42, 0.14, 0.42], [Math.PI / 2, 0, 0]), P('box', '#ffe98a', [0, 0, 0], [0.2, 0.42, 0.17])], x, y + 1, z); const off = me.tick(() => { m.rotation.y = me.t * 3 + x; const p = humans.find(p => hyp(p.x - m.position.x, p.z - m.position.z) < 1.25 && Math.abs(p.y + 1 - m.position.y) < 1.5); if (p) { off(); m.visible = false; BM.earn(1); A.tone(988, 0, 0.07, 'square', 0.05); A.tone(1319, 0.07, 0.16, 'square', 0.05); A.burst(m.position.x, m.position.y, m.position.z, '#ffd02e', 6, 3); } }); } },
+    /* блок, на який можна застрибнути */
+    block(x, z, w, h, c = '#c98a4b', y = 0) { me.plats.push({ x, z, hw: w / 2, hd: w / 2, y: y + h, solid: true, bot: y }); return me.add([P('box', c, [0, h / 2, 0], [w, h, w]), P('box', '#ffffff', [0, h - 0.06, 0], [w * 1.02, 0.14, w * 1.02])], x, y, z); },
+    /* сходинки з монетами */
+    parkour(x, z, cols = ['#ff7eb6', '#ffd02e', '#5cc8ff', '#a77bff'], dx = 2.3) { cols.forEach((c, k) => { const h = 1.2 * (k + 1); me.block(x + (k - (cols.length - 1) / 2) * dx, z, 1.9, h, c); me.coins([[x + (k - (cols.length - 1) / 2) * dx, h, z]]); }); },
     /* --- взаємодія --- */
     near(o, r) { return humans.find(p => hyp(p.x - o.x, p.z - o.z) < (r || o.r || 1.8) && Math.abs(p.y - (o.y || 0)) < 2.6); },
     /* промені над цілями; ok: правильна ціль, для автотесту */
@@ -157,7 +167,7 @@ function makeLevel(i, def, g, humans) {
     async gather(list, onOne) { let left = [...list], k = 0; while (left.length) { const t = await me.touch(left, { r: 1.7 }); left = left.filter(q => q !== t); if (t.m) t.m.visible = false; me.step(++k); A.sfx.gold(); A.burst(t.x, (t.y || 0) + 1, t.z, '#ffd02e', 10, 4); if (onOne) onOne(t, k); } },
     /* пам'ять: кнопки спалахують по черзі, треба повторити ногами */
     async sequence(pads, lens, type) {
-      let k = 0;
+      const cx = pads.reduce((a, q) => a + q.x, 0) / pads.length, cz = pads.reduce((a, q) => a + q.z, 0) / pads.length; me.viewSet = { pitch: 0.95, at: { x: cx, z: cz } }; let k = 0;
       for (const len of lens) {
         const seq = []; while (seq.length < len) { const p = rnd(pads); if (p !== seq[seq.length - 1]) seq.push(p); }
         for (;;) {
@@ -167,6 +177,7 @@ function makeLevel(i, def, g, humans) {
         }
         me.step(++k); me.yes('Правильно!', me.p);
       }
+      me.viewSet = null;
     },
     /* чотири кнопки одночасно: підбіжи до друга, відведи його на кнопку, сам стань на останню */
     async team(btns, extra) {
@@ -215,8 +226,8 @@ function makeLevel(i, def, g, humans) {
 }
 
 /* ================= Рух по платформах ================= */
-let jump = 0;
-const wantJump = e => { if (A.state === 'adv' && !$('jump').hidden) { e.preventDefault(); jump = 0.18; } };
+let jump = 0; const wv = new THREE.Vector3();
+const wantJump = e => { if (A.state === 'adv' && !$('jump').hidden) { e.preventDefault(); A.wake(); jump = 0.18; } };
 $('jump').addEventListener('pointerdown', wantJump);
 addEventListener('keydown', e => { if (e.code === 'Space' && L && !$('jump').hidden && $('task').hidden) wantJump(e); });
 const inside = (q, x, z, m) => q.r ? hyp(x - q.x, z - q.z) < q.r + m : Math.abs(x - q.x) < q.hw + m && Math.abs(z - q.z) < q.hd + m;
@@ -226,10 +237,11 @@ function move(p, dt) {
   let bz = 0; if (p.boost > 0) { p.boost -= dt; bz = p.boostV; }
   p.x += p.vx * dt; p.z += (p.vz + bz) * dt;
   for (const o of L.obs) { if (Math.abs(p.y - (o.y || 0)) > 2.4) continue; const dx = p.x - o.x, dz = p.z - o.z, d = hyp(dx, dz) || 0.001, m = o.r + r; if (d < m) { p.x = o.x + dx / d * m; p.z = o.z + dz / d * m; } }
+  for (const q of L.plats) if (q.solid && p.y < q.y - 0.5 && p.y + 1.6 > q.bot && inside(q, p.x, p.z, 0.45)) { const dx = p.x - q.x, dz = p.z - q.z, ox = q.hw + 0.45 - Math.abs(dx), oz = q.hd + 0.45 - Math.abs(dz); if (ox < oz) p.x += (dx < 0 ? -ox : ox); else p.z += (dz < 0 ? -oz : oz); }
   if (L.clampR) { const d = hyp(p.x, p.z), m = L.clampR - 0.4; if (d > m) { p.x *= m / d; p.z *= m / d; } }
   if (p.on && p.on.dx !== undefined) { p.x += p.on.dx; p.z += p.on.dz || 0; }
   let top = null; for (const q of L.plats) if (q.off !== true && inside(q, p.x, p.z, 0.3) && p.y >= q.y - 0.5 && (!top || q.y > top.y)) top = q;
-  if (jump > 0 && !p.air && !p.bot) { p.vy = 11.5; p.air = true; A.sfx.bounce(); }
+  if (jump > 0 && !p.air && !p.bot && !L.frozen && !L.busy) { p.vy = 11.8; p.air = true; A.sfx.bounce(); }
   if (p.air || !top || p.y > top.y + 0.05) {
     p.air = true; p.on = null; p.vy -= BM.CFG.gravity * dt; p.y += p.vy * dt;
     if (top && p.vy <= 0 && p.y <= top.y) { p.y = top.y; p.vy = 0; p.air = false; p.on = top; if (top.land) top.land(p); }
@@ -242,19 +254,30 @@ function move(p, dt) {
   if (p.safe > 0) p.safe -= dt;
 }
 BM.adv = {
-  get L() { return L; }, start, stop, toMap, play,
+  get L() { return L; }, start, stop, toHub, play,
+  /* камера за спиною, як у пригодницьких іграх; ближчає, якщо позаду дерево */
+  view(pos, at, asp) {
+    const p = L.p, v = L.viewSet, lk = A.look, tall = asp < 0.8, pitch = v ? v.pitch : lk.pitch, full = L.closeup ? (tall ? 12 : 8) : v ? (tall ? 27 : 18) : tall ? 12.5 : 10.5; let d = full; const sx = Math.sin(lk.yaw), sz = Math.cos(lk.yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    if (!v && !L.closeup) for (const o of L.obs.concat(L.plats.filter(q => q.solid).map(q => ({ x: q.x, z: q.z, r: q.hw, h: q.y })))) { const dx = o.x - p.x, dz = o.z - p.z, t = dx * sx + dz * sz; if (t < 1 || t > full * cp) continue; if (Math.abs(dx * sz - dz * sx) < o.r + 0.9 && t * sp / cp + 2 < (o.h || 5)) d = Math.min(d, Math.max(4.5, (t - o.r - 0.6) / cp)); }
+    L.camD = L.camD ? L.camD + (d - L.camD) * 0.12 : d; const x = v ? v.at.x : p.x, z = v ? v.at.z : p.z, y = camBase + 1.9 + Math.max(0, p.y - camBase) * 0.6;
+    at.set(x + (L.closeup && !tall ? sz * 2.4 : 0), y - (L.closeup ? tall ? 2.4 : 0.5 : 0), z - (L.closeup && !tall ? sx * 2.4 : 0)); pos.set(x + sx * cp * L.camD, y + sp * L.camD, z + sz * cp * L.camD);
+  },
+  /* позначка з відстанню до цілі, видна й тоді, коли ціль за краєм екрана */
+  overlay(cam) {
+    const w = $('way'), p = L && L.p; document.body.classList.toggle('inpanel', !!L && !!(L.frozen || L.busy)); document.body.classList.toggle('busy', !!L && !!L.busy); let t = null, best = 1e9; if (p && !L.noArrow && !L.frozen && !L.busy) for (const q of L.targets) { const d = hyp(q.x - p.x, q.z - p.z); if (d < best) { best = d; t = q; } }
+    if (!t || best < 3) { w.hidden = true; return; } w.hidden = false; wv.set(t.x, (t.y || 0) + 3, t.z).project(cam); const back = wv.z > 1; let x = back ? -wv.x : wv.x, y = back ? -1 : wv.y; const m = Math.max(Math.abs(x) / 0.84, Math.abs(y) / 0.62, back ? 1.001 : 0), out = m > 1; if (out) { const k = Math.max(Math.abs(x) / 0.84, Math.abs(y) / 0.62) || 1; x /= k; y = Math.max(-0.22, y / k); }
+    w.style.transform = `translate(${(x + 1) / 2 * innerWidth}px,${(1 - y) / 2 * innerHeight}px) translate(-50%,-50%)`; w.classList.toggle('out', out); w.firstElementChild.style.transform = `rotate(${out ? Math.atan2(x * innerWidth, y * innerHeight) : Math.PI}rad)`; w.lastElementChild.textContent = Math.round(best) + ' м';
+  },
   camY() { return camBase; },
   step(dt) {
-    if (!L) return; L.t += dt;
+    if (!L) return; L.t += dt; BM.music(dt, L); BM.trail(dt, L);
     for (const f of [...L.ticks]) { f(dt); if (!L) return; }
-    for (const p of L.humans) { if (L.frozen) p.ix = p.iz = 0; else A.readHuman(p); if (L.auto) L.auto(p); move(p, dt); }
+    for (const p of L.humans) { if (L.frozen || L.busy) p.ix = p.iz = 0; else { A.readHuman(p); if (L.humans.length === 1) { const lk = A.look, s = Math.sin(lk.yaw), c = Math.cos(lk.yaw), x = p.ix, z = p.iz; lk.idle += dt; if (lk.idle > 0.8 && !L.viewSet) lk.yaw -= x * 1.15 * dt; p.ix = x * c + z * s; p.iz = -x * s + z * c; } }
+      if (p.dance > 0) { p.dance -= dt; p.mood = 'cheer'; if (p.dance <= 0 || Math.hypot(p.ix, p.iz) > 0.2) { p.dance = 0; p.mood = null; } } if (L.auto) L.auto(p); move(p, dt); }
     if (jump > 0) jump -= dt;
     const p = L.p, want = p.on ? p.on.y : Math.min(p.y, (p.base || 0) + 6); camBase += (want - camBase) * Math.min(1, dt * 3);
     A.sun.target.position.set(p.x, camBase, p.z); A.sun.position.set(p.x - 14, camBase + 34, p.z + 16);
-    // стрілка біля героя показує, де найближча ціль, якщо її не видно на екрані
-    let t = null, best = 1e9; for (const q of L.targets) { const d = hyp(q.x - p.x, q.z - p.z); if (d < best) { best = d; t = q; } }
-    if (L.arrow.visible = !!t && best > 6 && !L.noArrow && !L.frozen) { const a = Math.atan2(t.x - p.x, t.z - p.z), k = 2 + Math.sin(L.t * 6) * 0.2; L.arrow.position.set(p.x + Math.sin(a) * k, p.y + 0.5, p.z + Math.cos(a) * k); L.arrow.rotation.set(Math.PI / 2, 0, -a, 'XYZ'); }
-    L.beams.forEach((b, k) => { const t = L.targets[k]; if (t) { b.position.set(t.x, (t.y || 0) + 3.4, t.z); b.scale.setScalar(1 + Math.sin(L.t * 4) * 0.06); } });
+    L.beams.forEach((b, k) => { const t = L.targets[k]; if (t) { b.position.set(t.x, (t.y || 0) + 6.9, t.z); b.rotation.y = L.t; b.scale.set(1 + Math.sin(L.t * 4) * 0.08, 1, 1 + Math.sin(L.t * 4) * 0.08); } });
   }
 };
 
