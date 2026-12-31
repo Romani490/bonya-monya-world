@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bonya &amp; Monya World: Candy Battle</title>
+<meta name="claude:search" content="A colourful 3D browser party game for children in Ukrainian. One to four players on one keyboard, or a finger on a phone, run around a floating candy island, collect sweets, grow bigger and bump smaller rivals into bubbles before a 90 second timer ends. Cartoon dogs and a panda with bows, trampolines, a waterfall with a secret, computer rivals. Also known as a candy arena or a grow-and-eat game.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bonya &amp; Monya">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Ігрова арена"></canvas>
+<div id="tags" aria-hidden="true"></div>
+
+<section id="menu">
+  <h1><span>Bonya &amp; Monya</span> <b>World</b></h1>
+  <div class="panel">
+    <h2>Candy Battle: цукеркова битва</h2>
+    <p class="how">Збирай цукерки й рости. Наздоганяй менших, тікай від більших. Хто збере найбільше за 90 секунд, той переміг.</p>
+    <p class="ask" id="ask">Хто грає? Обери від 1 до 4 героїв</p>
+    <div id="cards"></div>
+    <div class="opts">
+      <label><input type="checkbox" id="bots"> <span>Комп’ютер грає за решту героїв</span></label>
+      <label><input type="checkbox" id="back"> <span>Хто попався, повертається через 5 секунд</span></label>
+    </div>
+    <button id="start" class="big">Почати</button>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <div id="chips"></div>
+  <div id="timer" role="timer">90</div>
+  <div class="btns">
+    <button id="mute" aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg></button>
+    <button id="pause" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.500 5H17v14h-3.500z"/></svg></button>
+  </div>
+</div>
+<div id="toast" aria-live="polite"></div>
+<div id="count" aria-live="assertive"></div>
+<div id="stick" hidden><i></i></div>
+
+<section id="paused" class="veil" hidden>
+  <div class="panel small">
+    <h2>Пауза</h2>
+    <button id="resume" class="big">Грати далі</button>
+    <button id="quit" class="link">Вийти в меню</button>
+  </div>
+</section>
+
+<section id="results" class="veil" hidden>
+  <div class="panel small">
+    <h2 id="winner"></h2>
+    <p id="why"></p>
+    <ol id="table"></ol>
+    <div id="prize">
+      <svg viewBox="0 0 60 60" aria-hidden="true"><path fill="#ff8fd0" d="M30 3 50 22 30 57z"/><path fill="#8f7bff" d="M30 3 10 22 30 57z"/><path fill="#d8d0ff" d="M30 3 21 22 30 57 39 22z"/><path fill="#fff" opacity=".6" d="M30 3 21 22H39z"/></svg>
+      <span>Нагорода: <b>Кристал Сміливості</b></span>
+    </div>
+    <button id="again" class="big">Грати ще раз</button>
+    <button id="change" class="link">Змінити гравців</button>
+  </div>
+</section>
+
+<script src="assets/three.min.js"></script>
+<script src="physics.js"></script>
+<script src="characters.js"></script>
+<script src="candies.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
