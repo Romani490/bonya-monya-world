@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Bonya &amp; Monya World: Candy Battle</title>
-<meta name="claude:search" content="A colourful 3D browser party game for children in Ukrainian. One to four players on one keyboard, or a finger on a phone, run around a floating candy island, collect sweets, grow bigger and bump smaller rivals into bubbles before a 90 second timer ends. Cartoon dogs and a panda with bows, trampolines, a waterfall with a secret, computer rivals. Also known as a candy arena or a grow-and-eat game.">
+<title>Bonya &amp; Monya World</title>
+<meta name="claude:search" content="A colourful 3D browser adventure for children in Ukrainian. Cartoon dogs and a panda with bows travel through ten worlds on a map and win back ten crystals: a candy arena, forest detective puzzles, bridge building, bouncing on clouds, a market with coins, music memory, a volcano team task, an island of emotions, sorting waste and a friendly final monster. Played with a finger on a phone or on a keyboard. Also known as a kids learning quest or mini-game collection.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bonya &amp; Monya">
@@ -21,15 +21,48 @@
 <section id="menu">
   <h1><span>Bonya &amp; Monya</span> <b>World</b></h1>
   <div class="panel">
-    <h2>Candy Battle: цукеркова битва</h2>
-    <p class="how">Збирай цукерки й рости. Наздоганяй менших, тікай від більших. Хто збере найбільше за 90 секунд, той переміг.</p>
+    <h2>Поверни десять кристалів</h2>
+    <p class="how">Зникли чарівні кристали, і у світі почався веселий хаос. Пройди десять світів і поверни гармонію!</p>
     <p class="ask" id="ask">Хто грає? Обери від 1 до 4 героїв</p>
     <div id="cards"></div>
+    <button id="start" class="big">До карти світу</button>
+  </div>
+</section>
+
+<section id="map" hidden>
+  <div class="maphead"><h2>Карта світу</h2><button id="hero" class="pill"></button></div>
+  <div id="nodes"></div>
+  <div id="skills"></div>
+  <label class="all"><input type="checkbox" id="all"> <span>Відкрити всі рівні</span></label>
+</section>
+
+<section id="intro" class="veil" hidden>
+  <div class="panel small">
+    <p id="inum" class="num"></p>
+    <h2 id="iname"></h2>
+    <p id="istory"></p>
+    <ul id="itasks"></ul>
     <div class="opts">
       <label><input type="checkbox" id="bots"> <span>Комп’ютер грає за решту героїв</span></label>
       <label><input type="checkbox" id="back"> <span>Хто попався, повертається через 5 секунд</span></label>
     </div>
-    <button id="start" class="big">Почати</button>
+    <button id="go" class="big">Почати</button>
+    <button id="iback" class="link">До карти світу</button>
+  </div>
+</section>
+
+<div id="goal" hidden><b id="gtext"></b><div id="gdots"></div></div>
+<button id="jump" hidden aria-label="Стрибок">Стриб!</button>
+<section id="task" hidden><div class="panel small"><h2 id="ttitle"></h2><p id="ttext"></p><div id="tbody"></div><p id="tmsg" aria-live="polite"></p></div></section>
+
+<section id="won" class="veil" hidden>
+  <div class="panel small">
+    <div id="wgem"></div>
+    <h2 id="wname"></h2>
+    <p id="wtext"></p>
+    <div id="wxp"></div>
+    <button id="next" class="big"></button>
+    <button id="wmap" class="link">До карти світу</button>
   </div>
 </section>
 
@@ -49,7 +82,7 @@
   <div class="panel small">
     <h2>Пауза</h2>
     <button id="resume" class="big">Грати далі</button>
-    <button id="quit" class="link">Вийти в меню</button>
+    <button id="quit" class="link">До карти світу</button>
   </div>
 </section>
 
@@ -63,7 +96,7 @@
       <span>Нагорода: <b>Кристал Сміливості</b></span>
     </div>
     <button id="again" class="big">Грати ще раз</button>
-    <button id="change" class="link">Змінити гравців</button>
+    <button id="change" class="link">До карти світу</button>
   </div>
 </section>
 
@@ -72,5 +105,7 @@
 <script src="characters.js"></script>
 <script src="candies.js"></script>
 <script src="game.js"></script>
+<script src="levels.js"></script>
+<script src="adventures.js"></script>
 </body>
 </html>

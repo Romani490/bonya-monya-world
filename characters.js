@@ -55,9 +55,7 @@ BM.buildHero = function (h) {
     P('ball', h.belly, [0, 0.68, 0.12], [0.37, 0.42, 0.37]),
     ...(h.panda ? [P('ball', h.ear, [0, 0.95, 0], [0.49, 0.25, 0.44])] : []),
     P('ring', h.color, [0, 1.08, 0.02], [0.33, 0.33, 0.5], [Math.PI / 2, 0, 0]),
-    P('ball', h.color, [0, 0.78, -0.46], [0.34, 0.37, 0.22]),
-    P('ball', h.color, [0, 0.64, -0.64], [0.22, 0.17, 0.12]),
-    P('ball', '#ffffff', [0, 0.72, -0.755], 0.04)
+    ...(h.animal ? [] : [P('ball', h.color, [0, 0.78, -0.46], [0.34, 0.37, 0.22]), P('ball', h.color, [0, 0.64, -0.64], [0.22, 0.17, 0.12]), P('ball', '#ffffff', [0, 0.72, -0.755], 0.04)])
   ]);
 
   // голова й обличчя
@@ -82,7 +80,7 @@ BM.buildHero = function (h) {
   else face.push(P('ball', h.fur, [0, 0.98, 0.06], [0.2, 0.13, 0.18]), P('ball', h.fur, [-0.13, 0.93, 0.14], 0.13), P('ball', h.fur, [0.14, 0.94, 0.1], 0.13));
   // бантик
   const bx = 0.4, by = h.panda ? 1.02 : 0.95;
-  face.push(
+  if (!h.animal) face.push(
     P('ball', h.color, [bx - 0.21, by + 0.05, 0.12], [0.21, 0.17, 0.09], [0, 0, -0.35]),
     P('ball', h.color, [bx + 0.21, by - 0.02, 0.12], [0.21, 0.17, 0.09], [0, 0, 0.25]),
     P('ball', '#ffffff', [bx, by, 0.17], [0.075, 0.085, 0.07])
@@ -90,7 +88,7 @@ BM.buildHero = function (h) {
   add(head, face);
 
   const ears = [];
-  if (!h.panda) for (const s of [-1, 1]) ears.push(add(head, [
+  if (!h.panda && !h.noEars) for (const s of [-1, 1]) ears.push(add(head, [
     P('ball', h.ear, [s * 0.1, -0.3, 0], [0.17, 0.4, 0.22], [0, 0, s * 0.16]),
     P('ball', h.ear, [s * 0.15, -0.55, 0.02], [0.17, 0.19, 0.2])
   ], s * 0.56, 0.68, -0.02));

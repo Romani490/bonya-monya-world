@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id), C = BM.CFG, P = BM.part, V3 = THREE.Vector3;
 const store = { get() { try { return JSON.parse(localStorage.getItem('bm-world') || '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('bm-world', JSON.stringify(v)); } catch {} } };
 const saved = store.get();
-const opt = { play: saved.play || ['bonya'], bots: saved.bots !== false, back: !!saved.back, mute: !!saved.mute };
+const opt = { play: saved.play || ['bonya'], bots: saved.bots !== false, back: !!saved.back, mute: !!saved.mute, crystals: saved.crystals || {}, xp: saved.xp || {}, all: !!saved.all };
 const save = () => store.set(opt);
 
 /* ---------- Сцена ---------- */
@@ -16,13 +16,15 @@ scene.add(new THREE.HemisphereLight('#ffffff', '#b7a6e8', 2.1));
 const sun = new THREE.DirectionalLight('#fff1d6', 2.4);
 sun.position.set(-14, 34, 16); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 5, far: 80 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
-scene.add(sun);
+scene.add(sun, sun.target);
+const candyWorld = new THREE.Group(); scene.add(candyWorld);   // усе, що належить лише рівню 1
+let sky;
 
 const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
 { // небо
   const t = canvasTex(8, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2f9df0'); g.addColorStop(0.5, '#8fdcff'); g.addColorStop(0.62, '#ffe3f3'); g.addColorStop(1, '#ffc7e6'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(200, 24, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false })));
+  scene.add(sky = new THREE.Mesh(new THREE.SphereGeometry(200, 24, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false })));
 }
 { // земля: трава, рожеві доріжки, квіти
   const S = 1024, k = S / (2 * (C.arenaR + 1.2)), X = v => S / 2 + v * k;
@@ -46,7 +48,7 @@ const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); 
     }
   });
   const R = C.arenaR + 1.2, g = new THREE.Mesh(new THREE.CircleGeometry(R, 72), new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 }));
-  g.rotation.x = -Math.PI / 2; g.receiveShadow = true; scene.add(g);
+  g.rotation.x = -Math.PI / 2; g.receiveShadow = true; candyWorld.add(g);
 }
 
 { // декорації однією сіткою
@@ -76,20 +78,20 @@ const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); 
   d.push(P('box', '#e9d5fb', [0, 1, -60], [30, 8, 4]), P('cyl', '#7ed957', [0, -4, -62], [26, 2, 14]), P('cone', '#9a62c4', [0, -14, -62], [25, 18, 13], [Math.PI, 0, 0]));
   // літаючі острівці та хмари
   for (const [x, y, z, r] of [[-38, 4, -30, 6], [40, 8, -34, 7], [-46, -6, 6, 7], [48, -5, 4, 6]]) d.push(P('cyl', '#7ed957', [x, y, z], [r, 1, r]), P('cone', '#b67bd6', [x, y - r * 0.8, z], [r * 0.95, r * 1.5, r * 0.95], [Math.PI, 0, 0]), P('low', '#ff8cc6', [x - 1, y + 3, z], 2.2), P('low', '#ffb0d8', [x + 1.6, y + 2.2, z + 0.5], 1.6), P('cyl', '#a8693a', [x, y + 1, z], [0.4, 2, 0.4]));
-  const m = BM.mesh(d); m.receiveShadow = true; scene.add(m);
+  const m = BM.mesh(d); m.receiveShadow = true; candyWorld.add(m);
 }
 const clouds = new THREE.Mesh(BM.merge([[-30, 17, -48], [28, 21, -55], [-52, 12, -20], [54, 14, -18], [-24, -14, 24], [30, -16, 18], [0, -22, 34], [-44, -18, -6], [46, -20, -8]].flatMap(([x, y, z]) => [[0, 0, 0, 5], [5, -0.8, 0.5, 3.6], [-5, -1, 0, 3.8], [2, 1.8, -1, 3.4]].map(q => P('low', '#ffffff', [x + q[0], y + q[1], z + q[2]], [q[3], q[3] * 0.68, q[3] * 0.8])))), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }));
 scene.add(clouds);
 
-const beds = BM.TRAMPOLINES.map(t => { const m = new THREE.Mesh(BM.geo.cyl, new THREE.MeshStandardMaterial({ color: '#ffd02e', roughness: 0.5 })); m.position.set(t.x, 0.4, t.z); m.scale.set(t.r * 0.93, 0.08, t.r * 0.93); m.receiveShadow = true; scene.add(m); return m; });
+const beds = BM.TRAMPOLINES.map(t => { const m = new THREE.Mesh(BM.geo.cyl, new THREE.MeshStandardMaterial({ color: '#ffd02e', roughness: 0.5 })); m.position.set(t.x, 0.4, t.z); m.scale.set(t.r * 0.93, 0.08, t.r * 0.93); m.receiveShadow = true; candyWorld.add(m); return m; });
 const crystal = new THREE.Mesh(BM.geo.oct, new THREE.MeshStandardMaterial({ color: '#c08bff', emissive: '#a13cff', emissiveIntensity: 0.45, roughness: 0.15, flatShading: true }));
-crystal.scale.set(0.9, 1.6, 0.9); crystal.castShadow = true; scene.add(crystal);
+crystal.scale.set(0.9, 1.6, 0.9); crystal.castShadow = true; candyWorld.add(crystal);
 const fallTex = canvasTex(128, 256, (x, w, h) => { x.fillStyle = '#6fd3ff'; x.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { x.fillStyle = ['#ffffffb0', '#b8ecff', '#4fbdf2'][i % 3]; const X = Math.random() * w, y = Math.random() * h, l = 30 + Math.random() * 80; for (const o of [0, -h]) x.fillRect(X, y + o, 3 + Math.random() * 5, l); } });
 fallTex.wrapS = fallTex.wrapT = THREE.RepeatWrapping;
 const fall = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 6.6, 1, 1), new THREE.MeshBasicMaterial({ map: fallTex, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
-fall.position.set(BM.WATERFALL.x, 3.2, BM.WATERFALL.z); scene.add(fall);
+fall.position.set(BM.WATERFALL.x, 3.2, BM.WATERFALL.z); candyWorld.add(fall);
 
-const candies = new BM.Candies(scene);
+const candies = new BM.Candies(candyWorld);
 
 /* ---------- Іскорки ---------- */
 const N = 160, sparkMesh = new THREE.InstancedMesh(BM.geo.low, new THREE.MeshBasicMaterial(), N), sparks = Array.from({ length: N }, () => ({ life: 0 }));
@@ -163,8 +165,9 @@ $('mute').onclick = () => { opt.mute = !opt.mute; wake(); save(); paintMenu(); }
 
 const toast = t => { const e = $('toast'); e.textContent = t; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); };
 
+const hideAll = () => { for (const id of ['menu', 'map', 'intro', 'won', 'hud', 'goal', 'jump', 'task', 'results', 'paused']) $(id).hidden = true; };
 const toMenu = () => {
-  state = 'menu'; paused = false; $('menu').hidden = false; $('hud').hidden = $('results').hidden = $('paused').hidden = true; $('count').textContent = '';
+  state = 'menu'; paused = false; players = []; hideAll(); $('menu').hidden = false; $('count').textContent = ''; candyWorld.visible = true;
   heroes.forEach((p, i) => { Object.assign(p, { active: false, alive: false, x: (i - 1.5) * 2.1, y: 0, z: MENU_Z, n: 0, scale: 1, shown: 1, yaw: (1.5 - i) * 0.12 }); p.g.visible = true; p.bubble.visible = p.ring.visible = false; p.tag.hidden = true; BM.setCostume(p.g, 0); });
 };
 
@@ -181,7 +184,7 @@ const startRound = () => {
   candies.reset();
   left = C.roundTime; elapsed = 0; countdown = 3; state = 'count'; paused = false; endWait = 0;
   $('chips').innerHTML = players.map(p => `<div class="chip" id="chip-${p.h.id}" style="--c:${p.h.color}"><img src="${p.pic}" alt="${p.h.name}"><div><span>${p.h.name}</span> <b>0</b></div></div>`).join('');
-  $('menu').hidden = $('results').hidden = $('paused').hidden = true; $('hud').hidden = false; $('timer').textContent = C.roundTime; $('timer').classList.remove('hurry');
+  hideAll(); $('hud').hidden = false; $('timer').hidden = $('chips').hidden = false; $('timer').textContent = C.roundTime; $('timer').classList.remove('hurry');
   $('count').textContent = 3; sfx.tick(); sticks.clear(); $('stick').hidden = true;
 };
 const chip = p => { const e = $('chip-' + p.h.id); if (e) { e.querySelector('b').textContent = p.n; e.classList.toggle('out', !p.alive); } };
@@ -201,7 +204,7 @@ const catchHero = (big, small) => {
 };
 
 const finish = why => {
-  state = 'end'; endWait = 1.6; sfx.win(); $('stick').hidden = true;
+  state = 'end'; endWait = 1.6; BM.reward(0, players.some(p => !p.bot && BM.rank(players)[0].n === p.n) ? 3 : 2); sfx.win(); $('stick').hidden = true;
   const rows = BM.rank(players), first = rows.filter(r => r.place === 1).map(r => r.p);
   first.forEach(p => burst(p.x, 3, p.z, CONFETTI, 40, 9));
   toast('Кінець раунду!');
@@ -211,9 +214,8 @@ const finish = why => {
   players.forEach(p => { p.ix = p.iz = 0; });
 };
 
-$('start').onclick = $('again').onclick = startRound;
-$('change').onclick = $('quit').onclick = toMenu;
-const setPause = v => { if (state !== 'play' && state !== 'count') return; paused = v; $('paused').hidden = !v; if (!v && document.activeElement) document.activeElement.blur(); };
+$('again').onclick = startRound;
+const setPause = v => { if (state !== 'play' && state !== 'count' && state !== 'adv') return; paused = v; $('paused').hidden = !v; if (!v && document.activeElement) document.activeElement.blur(); };
 $('pause').onclick = () => setPause(true); $('resume').onclick = () => { wake(); setPause(false); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
 
@@ -228,7 +230,7 @@ addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', ()
 /* палець або миша: джойстик з'являється там, де торкнулися; двоє гравців ділять екран навпіл */
 const sticks = new Map(), view = $('view');
 view.addEventListener('pointerdown', e => {
-  if (state !== 'play' && state !== 'count') return; wake();
+  if (state !== 'play' && state !== 'count' && state !== 'adv') return; wake();
   const humans = players.filter(p => !p.bot), who = humans.length > 1 && e.clientX > innerWidth / 2 ? 1 : 0;
   try { view.setPointerCapture(e.pointerId); } catch {}
   sticks.set(e.pointerId, { who: humans[who], x0: e.clientX, y0: e.clientY, x: 0, y: 0 }); drawStick();
@@ -275,6 +277,7 @@ const thinkBot = (p, dt) => {
 
 /* ---------- Крок гри ---------- */
 const step = dt => {
+  if (state === 'adv') return BM.adv.step(dt);
   candies.update(dt);
   if (state === 'count') {
     const b = Math.ceil(countdown); countdown -= dt; const n = Math.ceil(countdown);
@@ -328,8 +331,8 @@ const placeCamera = dt => {
     const t = players.filter(p => !p.bot && (p.alive || p.gone < 1.2)), f = t.length ? t : players;
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, s = 1;
     for (const p of f) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); s = Math.max(s, p.shown); }
-    const pad = 9 + s * 2.6, d = Math.max((16 + s * 2.5) * (asp < 0.8 ? 1.3 : 1), (x1 - x0 + pad) / (2 * tan * asp), ((z1 - z0) * 0.85 + pad) / (2 * tan));
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, up = f.length === 1 ? Math.min(6, f[0].alive ? f[0].y : 0) * 0.45 : 0;
+    const pad = 9 + s * 2.6, d = Math.max((16 + s * 2.5) * (asp < 0.8 ? (state === 'adv' ? 1.5 : 1.3) : 1), (x1 - x0 + pad) / (2 * tan * asp), ((z1 - z0) * 0.85 + pad) / (2 * tan));
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, up = state === 'adv' ? BM.adv.camY() : f.length === 1 ? Math.min(6, f[0].alive ? f[0].y : 0) * 0.45 : 0;
     wantAt.set(cx, 1 + up, cz); wantPos.set(cx, 1 + up + d * 0.76, cz + d * 0.65);
   }
   const k = dt ? 1 - Math.exp(-dt * 4.5) : 1; camPos.lerp(wantPos, k); camAt.lerp(wantAt, k); camera.position.copy(camPos); camera.lookAt(camAt);
@@ -346,7 +349,7 @@ const draw = dt => {
     p.shown += (p.scale - p.shown) * Math.min(1, dt * 6);
     const sp = Math.hypot(p.vx, p.vz);
     if (state !== 'menu') { const want = state === 'end' || state === 'count' ? 0 : sp > 0.6 ? Math.atan2(p.vx, p.vz) : p.yaw; let dy = (want - p.yaw) % (Math.PI * 2); if (dy > Math.PI) dy -= Math.PI * 2; if (dy < -Math.PI) dy += Math.PI * 2; p.yaw += dy * Math.min(1, dt * 11); }
-    const out = p.active && !p.alive, mood = out || p.y > 0.3 ? 'air' : state === 'end' ? (p.n === best ? 'cheer' : 'idle') : state === 'play' && sp > 0.6 ? 'run' : 'idle';
+    const out = p.active && !p.alive, mood = p.mood || (out || (state === 'adv' ? p.air : p.y > 0.3) ? 'air' : state === 'end' ? (p.n === best ? 'cheer' : 'idle') : (state === 'play' || state === 'adv') && sp > 0.6 ? 'run' : 'idle');
     BM.animateHero(p.g, dt, mood, sp);
     if (out) p.g.rotation.set(0, p.yaw + p.gone * 2, Math.sin(p.gone * 2) * 0.3); else p.g.rotation.set(0, p.yaw, 0);
     p.g.position.set(p.x, p.y, p.z); p.g.scale.setScalar(p.shown * (p.safe > 0 && Math.sin(time * 18) > 0 ? 0.94 : 1));
@@ -355,15 +358,23 @@ const draw = dt => {
     const show = p.active && p.alive && state !== 'menu'; p.ring.visible = show;
     if (show) {
       let c = p.h.color; if (solo && p !== solo && solo.alive) c = p.scale >= solo.scale * C.eatRatio ? '#ff1f3d' : solo.scale >= p.scale * C.eatRatio ? '#17d34f' : '#ffffff';
-      p.ring.material.color.set(c); p.ring.position.set(p.x, 0.04, p.z); p.ring.scale.setScalar(p.shown * 1.05);
+      p.ring.material.color.set(c); p.ring.position.set(p.x, state === 'adv' ? p.gy + 0.05 : 0.04, p.z); p.ring.scale.setScalar(p.shown * 1.05);
     }
     p.tag.hidden = !show;
-    if (show) { tmp.set(p.x, p.y + 2.45 * p.shown, p.z).project(camera); p.tag.textContent = p.h.name + ' ' + p.n; p.tag.style.transform = `translate(${(tmp.x + 1) / 2 * innerWidth}px,${(1 - tmp.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
+    if (show) { tmp.set(p.x, p.y + 2.45 * p.shown, p.z).project(camera); p.tag.textContent = state === 'adv' ? p.h.name : p.h.name + ' ' + p.n; p.tag.style.transform = `translate(${(tmp.x + 1) / 2 * innerWidth}px,${(1 - tmp.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
   }
   placeCamera(dt); camera.updateMatrixWorld(); renderer.render(scene, camera);
 };
 const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
+
+/* ---------- Доступ для карти та рівнів 2–10 (levels.js, adventures.js) ---------- */
+BM.app = {
+  $, scene, sky, sun, candyWorld, heroes, opt, save, toast, burst, sfx, tone, wake, canvasTex, hideAll, toMenu, startRound, readHuman, CONFETTI,
+  clearInput() { sticks.clear(); down.clear(); $('stick').hidden = true; },
+  get players() { return players; }, set players(v) { players = v; },
+  get state() { return state; }, set state(v) { state = v; paused = false; }
+};
 
 /* ---------- Цикл ---------- */
 const H = 1 / 60; let last = 0, acc = 0;
