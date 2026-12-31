@@ -37,6 +37,7 @@ BM.dress = (g, wear) => {
   const u = g.userData; (u.extra || []).forEach(m => { m.parent.remove(m); m.geometry.dispose(); }); u.extra = []; u.costume.forEach(c => { c.visible = false; });
   for (const id of Object.values(wear)) { const t = item(id); if (!t) continue; if (t.part !== undefined) u.costume[t.part].visible = true; else if (t.f) { const m = BM.mesh(t.f(A.heroes.find(h => h.g === g).h.color)); u[t.on].add(m); u.extra.push(m); } }
 };
+BM.wearParts = g => { for (const id of Object.values(opt.wear)) { const t = item(id); if (t && t.part !== undefined) g.userData.costume[t.part].visible = true; } };
 let trailT = 0; BM.trail = (dt, L) => { const t = item(opt.wear.trail); trailT -= dt; if (!t || trailT > 0) return; trailT = 0.07; for (const p of L.humans) if (Math.hypot(p.vx, p.vz) > 2) A.burst(p.x, p.y + 0.35, p.z, t.cols[Math.floor(L.t * 14) % t.cols.length], 2, 1.4); };
 const paintItems = () => { $('items').innerHTML = ITEMS.map(t => { const own = opt.own.includes(t.id), on = opt.wear[t.slot] === t.id; return `<button data-id="${t.id}" class="${on ? 'on' : own ? 'own' : opt.coins >= t.c ? '' : 'poor'}"><span class="em">${t.e}</span><b>${t.n}</b><small>${on ? 'Одягнено' : own ? 'Одягнути' : `<i class="c"></i>${t.c}`}</small></button>`; }).join(''); };
 const dressAll = () => { const L = BM.adv.L; if (L) L.humans.forEach(p => BM.dress(p.g, opt.wear)); };
@@ -50,7 +51,7 @@ $('items').onclick = e => {
 $('closetx').onclick = () => { $('closet').hidden = true; const L = BM.adv.L; if (L) { L.busy = false; L.closeup = false; A.look.pitch = 0.42; A.look.yaw += PI; } };
 
 /* ---------- Кнопки ---------- */
-$('dance').addEventListener('pointerdown', e => { e.preventDefault(); A.wake(); const L = BM.adv.L; if (!L || L.frozen || L.busy) return; [...L.humans, ...L.friends].forEach(p => { p.dance = 2.6; }); BM.stat('dance', 1); A.save(); [523, 659, 784, 659, 880, 784].forEach((f, i) => A.tone(f, i * 0.14, 0.16, 'square', 0.05)); });
+$('dance').addEventListener('pointerdown', e => { e.preventDefault(); A.wake(); const L = BM.adv.L, team = L ? (L.frozen || L.busy ? [] : [...L.humans, ...L.friends]) : A.state === 'play' ? A.players.filter(p => !p.bot && p.alive) : []; if (!team.length) return; team.forEach(p => { p.dance = 2.6; }); BM.stat('dance', 1); A.save(); [523, 659, 784, 659, 880, 784].forEach((f, i) => A.tone(f, i * 0.14, 0.16, 'square', 0.05)); });
 const paintSound = () => { $('snd').textContent = opt.mute ? 'Звук: вимкнено' : 'Звук: увімкнено'; };
 $('snd').onclick = () => { $('mute').click(); paintSound(); }; paintSound();
 
@@ -63,7 +64,7 @@ BM.HUB = {
   async run(L) {
     const R = 21, got = BM.LEVELS.map((_, i) => opt.crystals[i] || 0), count = got.filter(Boolean).length, life = count / 10;
     L.arena(R, ['#79d957', '#86e164', '#6dcc4c'], ['#a8744a', '#8a5a3a', '#ffffff', '#ff8cc6']); L.humans.forEach((p, k) => { p.z = 8; }); L.check = { x: 0, y: 0, z: 8 };
-    const path = []; for (let a = 0; a < 26; a++) { const q = a / 26 * PI * 2; path.push(P('box', a % 2 ? '#ffd3e8' : '#f7b3d3', [Math.cos(q) * 6.4, 0.03, Math.sin(q) * 6.4], [1.7, 0.08, 1.7], [0, -q, 0])); }
+    L.noBeam = true; const path = []; for (let a = 0; a < 26; a++) { const q = a / 26 * PI * 2; path.push(P('box', a % 2 ? '#ffd3e8' : '#f7b3d3', [Math.cos(q) * 6.4, 0.03, Math.sin(q) * 6.4], [1.7, 0.08, 1.7], [0, -q, 0])); }
     // вежа кристалів
     path.push(...[[4.4, 0.7], [3.4, 1.3], [2.2, 1.9]].map(([w, y], i) => P('box', ['#d9c7f5', '#efe6ff', '#ffffff'][i], [0, y - 0.35, 0], [w, 0.7, w]))); L.obs.push({ x: 0, z: 0, r: 2.5, h: 2 });
     const main = L.add([P('oct', count >= 10 ? '#ff5fd0' : '#b9a6e8', [0, 0, 0], [1.1, 1.9, 1.1])], 0, 4.3, 0); L.tick(() => { main.rotation.y = L.t * 0.7; main.position.y = 4.3 + Math.sin(L.t * 1.6) * 0.15; });

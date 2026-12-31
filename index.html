@@ -49,14 +49,15 @@
       <label><input type="checkbox" id="back"> <span>Хто попався, повертається через 5 секунд</span></label>
     </div>
     <button id="go" class="big">Почати</button>
+    <button id="fresh" class="link" hidden>Почати рівень спочатку</button>
     <button id="iback" class="link">Не зараз</button>
   </div>
 </section>
 
-<div id="goal" hidden><b id="gtext"></b><div id="gdots"></div></div>
+<div id="tl"><div id="goal" hidden><b id="gtext"></b><div id="gdots"></div></div><div id="purse" hidden><i></i><b>0</b></div></div>
+<canvas id="radar" hidden aria-hidden="true"></canvas>
 <button id="jump" class="round" hidden aria-label="Стрибок"><svg viewBox="0 0 24 24"><path d="M12 4l8 9h-5v7H9v-7H4z"/></svg></button>
 <button id="dance" class="round" hidden aria-label="Танцювати"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v11"/><circle cx="6.500" cy="18" r="2.800"/><circle cx="17.500" cy="15.500" r="2.800"/></svg></button>
-<div id="purse" hidden><i></i><b>0</b></div>
 <div id="way" hidden><svg viewBox="0 0 24 24"><path d="M12 3l9 17H3z"/></svg><b></b></div>
 <div id="badge" role="status"><span class="em"></span><div><small>Досягнення!</small><b></b></div></div>
 <section id="closet" hidden><div class="panel small"><div class="maphead"><h2>Гардероб</h2><button id="closetx" class="x" aria-label="Закрити гардероб"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="items"></div><p id="cmsg" aria-live="polite"></p></div></section>
@@ -102,7 +103,7 @@
     <ol id="table"></ol>
     <div id="prize">
       <svg viewBox="0 0 60 60" aria-hidden="true"><path fill="#ff8fd0" d="M30 3 50 22 30 57z"/><path fill="#8f7bff" d="M30 3 10 22 30 57z"/><path fill="#d8d0ff" d="M30 3 21 22 30 57 39 22z"/><path fill="#fff" opacity=".6" d="M30 3 21 22H39z"/></svg>
-      <span>Нагорода: <b>Кристал Сміливості</b></span>
+      <span>Нагорода: <b>Кристал Сміливості</b>, <b id="pay"></b></span>
     </div>
     <button id="again" class="big">Грати ще раз</button>
     <button id="change" class="link">До хабу</button>

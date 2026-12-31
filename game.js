@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id), C = BM.CFG, P = BM.part, V3 = THREE.Vector3;
 const store = { get() { try { return JSON.parse(localStorage.getItem('bm-world') || '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('bm-world', JSON.stringify(v)); } catch {} } };
 const saved = store.get();
-const opt = { play: saved.play || ['bonya'], bots: saved.bots !== false, back: !!saved.back, mute: !!saved.mute, crystals: saved.crystals || {}, xp: saved.xp || {}, all: !!saved.all, coins: saved.coins || 0, own: saved.own || [], wear: saved.wear || {}, ach: saved.ach || [], stat: saved.stat || {} };
+const opt = { play: saved.play || ['bonya'], bots: saved.bots !== false, back: !!saved.back, mute: !!saved.mute, crystals: saved.crystals || {}, xp: saved.xp || {}, all: !!saved.all, part: saved.part || {}, coins: saved.coins || 0, own: saved.own || [], wear: saved.wear || {}, ach: saved.ach || [], stat: saved.stat || {} };
 const save = () => store.set(opt);
 
 /* ---------- Сцена ---------- */
@@ -167,7 +167,7 @@ $('mute').onclick = () => { opt.mute = !opt.mute; wake(); save(); paintMenu(); }
 
 const toast = t => { const e = $('toast'); e.textContent = t; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); };
 
-const hideAll = () => { for (const id of ['menu', 'map', 'intro', 'won', 'hud', 'goal', 'jump', 'dance', 'purse', 'tomap', 'way', 'stick', 'closet', 'task', 'results', 'paused']) $(id).hidden = true; $('mute').hidden = false; $('toast').classList.remove('show'); };
+const hideAll = () => { for (const id of ['menu', 'map', 'intro', 'won', 'hud', 'goal', 'jump', 'dance', 'purse', 'tomap', 'way', 'stick', 'closet', 'radar', 'task', 'results', 'paused']) $(id).hidden = true; $('mute').hidden = false; $('toast').classList.remove('show'); };
 const toMenu = () => {
   state = 'menu'; paused = false; players = []; hideAll(); $('menu').hidden = false; $('count').textContent = ''; candyWorld.visible = true;
   heroes.forEach((p, i) => { Object.assign(p, { active: false, alive: false, x: (i - 1.5) * 2.1, y: 0, z: MENU_Z, n: 0, scale: 1, shown: 1, yaw: (1.5 - i) * 0.12 }); p.g.visible = true; p.bubble.visible = p.ring.visible = false; p.tag.hidden = true; BM.setCostume(p.g, 0); });
@@ -179,15 +179,16 @@ const startRound = () => {
   players = [];
   heroes.forEach((p, i) => {
     const human = opt.play.includes(p.h.id), on = human || opt.bots;
-    Object.assign(p, { active: on, alive: on, bot: !human, x: START[i][0], z: START[i][1], y: 0, vx: 0, vy: 0, vz: 0, ix: 0, iz: 0, n: 0, scale: 1, shown: 1, yaw: 0, safe: 0, gone: 0, level: 0, eaten: 0, think: Math.random() * 0.4, goal: null });
+    Object.assign(p, { active: on, alive: on, bot: !human, x: START[i][0], z: START[i][1], y: 0, vx: 0, vy: 0, vz: 0, ix: 0, iz: 0, n: 0, scale: 1, shown: 1, yaw: 0, safe: 0, gone: 0, level: 0, eaten: 0, think: Math.random() * 0.4, goal: null, mood: null, dance: 0, air: false, jumpReq: 0 });
     p.g.visible = on; p.bubble.visible = false; p.tag.hidden = !on; BM.setCostume(p.g, 0);
-    if (on) players.push(p);
+    if (on) players.push(p); if (human) BM.dress(p.g, opt.wear);
   });
   candies.reset();
   left = C.roundTime; elapsed = 0; countdown = 3; state = 'count'; paused = false; endWait = 0;
   $('chips').innerHTML = players.map(p => `<div class="chip" id="chip-${p.h.id}" style="--c:${p.h.color}"><img src="${p.pic}" alt="${p.h.name}"><div><span>${p.h.name}</span> <b>0</b></div></div>`).join('');
   hideAll(); $('hud').hidden = false; $('timer').hidden = $('chips').hidden = false; $('timer').textContent = C.roundTime; $('timer').classList.remove('hurry');
-  $('count').textContent = 3; sfx.tick(); sticks.clear(); $('stick').hidden = true;
+  $('count').textContent = 3; sfx.tick(); Object.assign(look, { yaw: 0, pitch: 0.42, idle: 9 }); tpD = 0; sticks.clear(); drawStick();
+  const one = !!soloMan(); $('jump').hidden = $('dance').hidden = $('radar').hidden = !one; document.body.classList.remove('inpanel', 'busy'); if (one) toast('Стрибай, щоб утекти!');
 };
 const chip = p => { const e = $('chip-' + p.h.id); if (e) { e.querySelector('b').textContent = p.n; e.classList.toggle('out', !p.alive); } };
 
@@ -195,7 +196,7 @@ const addCandies = (p, n) => {
   p.n += n; p.scale = BM.scaleFor(p.n); chip(p);
   const lv = Math.min(4, Math.floor(p.n / 10));
   if (lv > p.level) {
-    p.level = lv; BM.setCostume(p.g, lv); burst(p.x, p.y + 2 * p.scale, p.z, CONFETTI, 22, 6);
+    p.level = lv; BM.setCostume(p.g, lv); if (!p.bot) BM.wearParts(p.g); burst(p.x, p.y + 2 * p.scale, p.z, CONFETTI, 22, 6);
     if (!p.bot) { sfx.level(); toast(`${p.h.name}: ${BM.COSTUME_NAMES[lv - 1]}!`); }
   }
 };
@@ -206,7 +207,8 @@ const catchHero = (big, small) => {
 };
 
 const finish = why => {
-  state = 'end'; endWait = 1.6; BM.reward(0, players.some(p => !p.bot && BM.rank(players)[0].n === p.n) ? 3 : 2); sfx.win(); $('stick').hidden = true;
+  state = 'end'; endWait = 1.6; BM.reward(0, players.some(p => !p.bot && BM.rank(players)[0].n === p.n) ? 3 : 2); sfx.win(); for (const id of ['stick', 'jump', 'dance', 'radar']) $(id).hidden = true;
+  { const me = BM.rank(players).filter(r => !r.p.bot)[0], pay = me ? [30, 20, 15, 10][me.place - 1] : 0; if (pay) BM.earn(pay); $('pay').textContent = `+${pay} монет`; }
   const rows = BM.rank(players), first = rows.filter(r => r.place === 1).map(r => r.p);
   first.forEach(p => burst(p.x, 3, p.z, CONFETTI, 40, 9));
   toast('Кінець раунду!');
@@ -234,7 +236,7 @@ const sticks = new Map(), view = $('view'), look = { yaw: 0, pitch: 0.42, idle: 
 view.addEventListener('pointerdown', e => {
   if (state !== 'play' && state !== 'count' && state !== 'adv') return; wake();
   const humans = players.filter(p => !p.bot), who = humans.length > 1 && e.clientX > innerWidth / 2 ? 1 : 0;
-  if (state === 'adv' && humans.length === 1 && e.clientX > innerWidth * 0.5) { try { view.setPointerCapture(e.pointerId); } catch {} sticks.set(e.pointerId, { look: true, lx: e.clientX, ly: e.clientY, x: 0, y: 0 }); return; }
+  if (humans.length === 1 && e.clientX > innerWidth * 0.5) { try { view.setPointerCapture(e.pointerId); } catch {} sticks.set(e.pointerId, { look: true, lx: e.clientX, ly: e.clientY, x: 0, y: 0 }); return; }
   try { view.setPointerCapture(e.pointerId); } catch {}
   sticks.set(e.pointerId, { who: humans[who], x0: e.clientX, y0: e.clientY, x: 0, y: 0 }); drawStick();
 });
@@ -246,7 +248,7 @@ view.addEventListener('pointermove', e => {
   s.x = dx / m; s.y = dy / m; drawStick();
 });
 for (const ev of ['pointerup', 'pointercancel']) view.addEventListener(ev, e => { sticks.delete(e.pointerId); drawStick(); });
-const drawStick = () => { const s = [...sticks.values()].find(q => !q.look), e = $('stick'); e.classList.toggle('ghost', !s); e.hidden = !s && state !== 'adv'; if (!s) { e.style.left = e.style.top = ''; e.firstElementChild.style.transform = ''; } if (s) { e.style.left = s.x0 + 'px'; e.style.top = s.y0 + 'px'; e.firstElementChild.style.transform = `translate(${s.x * 40}px,${s.y * 40}px)`; } };
+const drawStick = () => { const s = [...sticks.values()].find(q => !q.look), e = $('stick'); e.classList.toggle('ghost', !s); e.hidden = !s && !(state !== 'end' && soloMan()); if (!s) { e.style.left = e.style.top = ''; e.firstElementChild.style.transform = ''; } if (s) { e.style.left = s.x0 + 'px'; e.style.top = s.y0 + 'px'; e.firstElementChild.style.transform = `translate(${s.x * 40}px,${s.y * 40}px)`; } };
 
 const readHuman = p => {
   let sets = [p.h.keys]; if (opt.play.length === 1) sets = [p.h.keys, BM.HEROES[0].keys, BM.HEROES[1].keys]; // сам гравець може грати і WASD, і стрілками
@@ -280,6 +282,7 @@ const thinkBot = (p, dt) => {
 };
 
 /* ---------- Крок гри ---------- */
+const A_jump = () => tone(300, 0, 0.16, 'sine', 0.16, 620);
 const step = dt => {
   if (state === 'adv') return BM.adv.step(dt);
   candies.update(dt);
@@ -294,6 +297,7 @@ const step = dt => {
   elapsed += dt; const was = Math.ceil(left); left = Math.max(0, left - dt); const now = Math.ceil(left);
   if (now !== was) { $('timer').textContent = now; $('timer').classList.toggle('hurry', now <= 10); if (now <= 5 && now > 0) sfx.tick(); }
 
+  const man = soloMan();
   for (const p of players) {
     if (!p.alive) {
       p.gone += dt; p.y = Math.min(16, p.gone * p.gone * 2.2 + p.gone * 1.5);
@@ -301,8 +305,11 @@ const step = dt => {
       continue;
     }
     if (p.safe > 0) p.safe -= dt;
-    p.bot ? thinkBot(p, dt) : readHuman(p);
-    if (BM.movePlayer(p, dt) === 'bounce') { if (!p.bot) sfx.bounce(); burst(p.x, 0.6, p.z, '#ffd02e', 8, 4); }
+    if (p.bot) thinkBot(p, dt); else { readHuman(p); if (p === man) steer(p, dt); }
+    if (p.jumpReq > 0) p.jumpReq -= dt;
+    if (p.dance > 0) { p.dance -= dt; p.mood = 'cheer'; if (p.dance <= 0 || Math.hypot(p.ix, p.iz) > 0.2) { p.dance = 0; p.mood = null; } }
+    const ev = BM.movePlayer(p, dt); if (ev === 'jump') A_jump();
+    if (ev === 'bounce') { if (!p.bot) sfx.bounce(); burst(p.x, 0.6, p.z, '#ffd02e', 8, 4); }
     for (const c of candies.collect(p)) {
       addCandies(p, candies.value(c)); burst(c.x, c.y, c.z, '#' + c.color.getHexString(), c.kind === 'normal' ? 5 : 16, c.kind === 'normal' ? 3 : 6);
       if (!p.bot) c.kind === 'normal' ? sfx.candy(p.n) : sfx.gold();
@@ -321,9 +328,29 @@ const step = dt => {
 
 /* ---------- Малювання ---------- */
 const camPos = new V3(0, 8, 20), camAt = new V3(0, 1, 0), wantPos = new V3(), wantAt = new V3(), tmp = new V3();
+/* одна людина грає: камера за спиною, джойстик, стрибок. Однаково на всіх рівнях */
+const soloMan = () => { if (state === 'menu') return null; const h = players.filter(p => !p.bot); return h.length === 1 ? h[0] : null; };
+let tpD = 0;
+const HIGH = { lolly: 5.6, rock: 8, gum: 1.8, crystal: 4.6 };
+const candyView = (p, pos, at, asp) => {
+  const tall = asp < 0.8, full = (tall ? 12.5 : 10.5) * (0.72 + p.shown * 0.3), sx = Math.sin(look.yaw), sz = Math.cos(look.yaw), cp = Math.cos(look.pitch), sp = Math.sin(look.pitch); let d = full;
+  for (const o of BM.OBSTACLES) { const dx = o.x - p.x, dz = o.z - p.z, t = dx * sx + dz * sz; if (t < 1 || t > full * cp + 2.4) continue; if (Math.abs(dx * sz - dz * sx) < o.r + (o.kind === 'lolly' ? 1.9 : 0.9) && t * sp / cp + 1 < HIGH[o.kind]) d = Math.min(d, Math.max(4.5 * p.shown, (t - o.r - (o.kind === 'lolly' ? 1.7 : 0.6)) / cp)); }
+  tpD = tpD ? tpD + (d - tpD) * 0.12 : d; const y = 1.2 + p.shown * 0.9 + p.y * 0.55; at.set(p.x, y, p.z); pos.set(p.x + sx * cp * tpD, y + sp * tpD, p.z + sz * cp * tpD);
+};
+/* рух відносно камери; камера м'яко довертається за героєм */
+const steer = (p, dt) => { const s = Math.sin(look.yaw), c = Math.cos(look.yaw), x = p.ix, z = p.iz; look.idle += dt; if (look.idle > 0.8) look.yaw -= x * 1.15 * dt; p.ix = x * c + z * s; p.iz = -x * s + z * c; };
+/* радар: хто де. Червоний небезпечний, зеленого можна ловити, жовте — золоті цукерки */
+const radar = (me) => {
+  const cv = $('radar'), S = 180, x = cv.getContext('2d'), k = 78 / C.arenaR, s = Math.sin(look.yaw), c = Math.cos(look.yaw), pt = (a, b) => [S / 2 + (a * c - b * s) * k, S / 2 + (a * s + b * c) * k]; if (cv.width !== S) cv.width = cv.height = S;
+  x.clearRect(0, 0, S, S); x.fillStyle = '#7ed957d9'; x.strokeStyle = '#33197a'; x.lineWidth = 8; x.beginPath(); x.arc(S / 2, S / 2, 84, 0, 7); x.fill(); x.stroke();
+  const dot = (a, b, r, f) => { const q = pt(a, b); x.fillStyle = f; x.beginPath(); x.arc(q[0], q[1], r, 0, 7); x.fill(); };
+  for (const t of BM.TRAMPOLINES) dot(t.x, t.z, 8, '#8d4bff'); for (const q of candies.list) if (q.kind === 'gold' && q.wait <= 0) dot(q.x, q.z, 6, '#ffc400');
+  x.lineWidth = 4; for (const p of players) if (p !== me && p.alive) { dot(p.x, p.z, 8 + p.scale * 3, p.scale >= me.scale * C.eatRatio ? '#ff1f3d' : me.scale >= p.scale * C.eatRatio ? '#0fae3d' : '#ffffff'); x.stroke(); }
+  if (me.alive) { const q = pt(me.x, me.z), a = me.yaw - look.yaw; x.save(); x.translate(q[0], q[1]); x.rotate(-a + Math.PI); x.fillStyle = me.h.color; x.beginPath(); x.moveTo(0, -17); x.lineTo(12, 13); x.lineTo(-12, 13); x.closePath(); x.fill(); x.stroke(); x.restore(); }
+};
 const setFov = v => { if (camera.fov !== v) { camera.fov = v; camera.updateProjectionMatrix(); } };
 const placeCamera = dt => {
-  let quick = 4.5; if (!(state === 'adv' && players.length === 1)) setFov(45);
+  let quick = 4.5; const man = soloMan(); if (!man) setFov(45);
   const asp = camera.aspect, tan = Math.tan(camera.fov * Math.PI / 360);
   if (state === 'menu') {
     // герої стоять на краю острова, а зображення зсунуте так, щоб вони були між назвою та панеллю
@@ -334,6 +361,8 @@ const placeCamera = dt => {
     camera.setViewOffset(W, Hh, side ? W * 0.27 : 0, Hh / 2 - (top + bot) / 2, W, Hh);
   } else if (state === 'adv' && players.length === 1) {
     camera.clearViewOffset(); BM.adv.view(wantPos, wantAt, asp); quick = 14; setFov(58);
+  } else if (man) {
+    camera.clearViewOffset(); candyView(man, wantPos, wantAt, asp); quick = 14; setFov(58);
   } else {
     camera.clearViewOffset();
     const t = players.filter(p => !p.bot && (p.alive || p.gone < 1.2)), f = t.length ? t : players;
@@ -351,12 +380,13 @@ const draw = dt => {
   BM.TRAMPOLINES.forEach((t, i) => { t.hit = Math.max(0, (t.hit || 0) - dt * 2.5); beds[i].position.y = 0.4 - Math.sin(t.hit * 9) * t.hit * 0.25; });
   candies.draw(state === 'menu' ? 14 : 99); updateSparks(dt);
   const solo = players.filter(p => !p.bot).length === 1 ? players.find(p => !p.bot) : null;
+  const man3 = state === 'adv' ? null : soloMan(); if (man3 && (state === 'play' || state === 'count')) radar(man3);
   const best = state === 'end' ? Math.max(...players.map(p => p.n)) : -1;
   for (const p of heroes) {
     if (!p.g.visible) continue;
     p.shown += (p.scale - p.shown) * Math.min(1, dt * 6);
     const sp = Math.hypot(p.vx, p.vz);
-    if (state !== 'menu') { const want = state === 'end' || state === 'count' ? 0 : sp > 0.6 ? Math.atan2(p.vx, p.vz) : p.yaw; let dy = (want - p.yaw) % (Math.PI * 2); if (dy > Math.PI) dy -= Math.PI * 2; if (dy < -Math.PI) dy += Math.PI * 2; p.yaw += dy * Math.min(1, dt * 11); }
+    if (state !== 'menu') { const want = state === 'end' || state === 'count' ? (man3 === p ? look.yaw + (state === 'count' ? Math.PI : 0) : 0) : sp > 0.6 ? Math.atan2(p.vx, p.vz) : p.yaw; let dy = (want - p.yaw) % (Math.PI * 2); if (dy > Math.PI) dy -= Math.PI * 2; if (dy < -Math.PI) dy += Math.PI * 2; p.yaw += dy * Math.min(1, dt * 11); }
     const out = p.active && !p.alive, mood = p.mood || (out || (state === 'adv' ? p.air : p.y > 0.3) ? 'air' : state === 'end' ? (p.n === best ? 'cheer' : 'idle') : (state === 'play' || state === 'adv') && sp > 0.6 ? 'run' : 'idle');
     BM.animateHero(p.g, dt, mood, sp);
     if (out) p.g.rotation.set(0, p.yaw + p.gone * 2, Math.sin(p.gone * 2) * 0.3); else p.g.rotation.set(0, p.yaw, 0);
@@ -368,7 +398,7 @@ const draw = dt => {
       let c = p.h.color; if (solo && p !== solo && solo.alive) c = p.scale >= solo.scale * C.eatRatio ? '#ff1f3d' : solo.scale >= p.scale * C.eatRatio ? '#17d34f' : '#ffffff';
       p.ring.material.color.set(c); p.ring.position.set(p.x, state === 'adv' ? p.gy + 0.05 : 0.04, p.z); p.ring.scale.setScalar(p.shown * 1.05);
     }
-    p.tag.hidden = !show || (state === 'adv' && p === solo);
+    p.tag.hidden = !show || p === soloMan();
     if (show) { tmp.set(p.x, p.y + 2.45 * p.shown, p.z).project(camera); p.tag.textContent = state === 'adv' ? p.h.name : p.h.name + ' ' + p.n; p.tag.style.transform = `translate(${(tmp.x + 1) / 2 * innerWidth}px,${(1 - tmp.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
   }
   placeCamera(dt); camera.updateMatrixWorld(); if (state === 'adv') BM.adv.overlay(camera); renderer.render(scene, camera);
@@ -379,7 +409,7 @@ addEventListener('resize', resize); resize();
 /* ---------- Доступ для карти та рівнів 2–10 (levels.js, adventures.js) ---------- */
 BM.app = {
   $, scene, sky, sun, candyWorld, heroes, opt, save, toast, burst, sfx, tone, wake, canvasTex, hideAll, toMenu, startRound, readHuman, CONFETTI,
-  look, down, clearInput() { sticks.clear(); down.clear(); drawStick(); },
+  soloMan, look, down, clearInput() { sticks.clear(); down.clear(); drawStick(); },
   get players() { return players; }, set players(v) { players = v; },
   get state() { return state; }, set state(v) { state = v; paused = false; }
 };

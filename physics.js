@@ -73,6 +73,7 @@ BM.movePlayer = function (p, dt) {
     p.vy -= C.gravity * dt; p.y += p.vy * dt;
     if (p.y <= 0) { p.y = 0; p.vy = 0; ev = 'land'; }
   }
+  if (p.y === 0 && p.jumpReq > 0) { p.vy = 9.8; p.y = 0.01; p.jumpReq = 0; return 'jump'; }
   if (p.y === 0) {
     const t = BM.TRAMPOLINES.find(t => Math.hypot(p.x - t.x, p.z - t.z) < t.r);
     if (t) { p.vy = C.bounce; p.y = 0.01; t.hit = 1; ev = 'bounce'; }

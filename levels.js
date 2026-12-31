@@ -32,9 +32,11 @@ const intro = i => {
   chosen = i; const l = BM.LEVELS[i];
   $('inum').textContent = 'Рівень ' + (i + 1); $('inum').style.background = l.color; $('iname').textContent = l.sub; $('istory').textContent = l.story;
   $('itasks').innerHTML = l.tasks.map(t => `<li>${t}</li>`).join('');
+  const more = opt.part[i] > 0; $('go').textContent = more ? 'Продовжити' : 'Почати'; $('fresh').hidden = !more;
   document.querySelector('#intro .opts').hidden = i !== 0; $('intro').hidden = false; if (L) L.busy = true; $('intro').scrollTop = 0;
 };
 $('go').onclick = () => { A.wake(); play(chosen); };
+$('fresh').onclick = () => { delete opt.part[chosen]; A.save(); A.wake(); play(chosen); };
 $('iback').onclick = () => { $('intro').hidden = true; if (L) L.busy = !$('map').hidden; };
 $('start').onclick = $('change').onclick = $('quit').onclick = $('wmap').onclick = () => { A.wake(); if (L && L.i < 0 && !$('paused').hidden) { stop(); A.toMenu(); } else toHub(); };
 BM.openIntro = i => intro(i); BM.isOpen = isOpen;
@@ -78,6 +80,7 @@ function stop() {
   for (const id of ['task', 'jump', 'goal', 'dance', 'purse', 'tomap', 'way', 'closet']) $(id).hidden = true; L = null; A.clearInput();
 }
 function finish() {
+  delete opt.part[chosen];
   const l = BM.LEVELS[chosen], stars = L.miss <= 3 ? 3 : L.miss <= 8 ? 2 : 1; BM.reward(chosen, stars); A.sfx.win(); $('toast').classList.remove('show'); BM.earn(stars * 10); BM.stat('stars3', stars === 3 ? 1 : 0); if (chosen === 3 && !L.falls) BM.badge('fly');
   for (const id of ['hud', 'goal', 'jump', 'dance', 'way', 'stick']) $(id).hidden = true; L.frozen = true; L.humans.forEach(p => { p.mood = 'cheer'; A.burst(p.x, p.y + 2, p.z, A.CONFETTI, 40, 8); });
   $('wgem').innerHTML = gemSvg(l.color, 110); $('wname').textContent = l.gem + '!'; $('wtext').textContent = l.end || 'Рівень пройдено.';
@@ -90,6 +93,8 @@ function makeLevel(i, def, g, humans) {
   const me = {
     i, g, humans, plats: [], obs: [], ticks: new Set(), t: 0, miss: 0, clampR: 0, check: { x: 0, y: 0, z: 0 }, frozen: false, targets: [], beams: [], friends: [], falls: 0,
     get p() { return humans[0]; },
+    /* частини рівня: якщо вийти, наступного разу гра продовжиться з останньої частини */
+    from: opt.part[i] || 0, part(k) { if (k < me.from) return false; opt.part[i] = k; A.save(); return true; },
     guard(p) { return p.then(v => me.dead ? never() : v); },
     tick(f) { me.ticks.add(f); return () => me.ticks.delete(f); },
     until(f) { return me.guard(new Promise(res => { const off = me.tick(dt => { const v = f(dt); if (v) { off(); res(v); } }); })); },
@@ -138,7 +143,7 @@ function makeLevel(i, def, g, humans) {
     /* --- взаємодія --- */
     near(o, r) { return humans.find(p => hyp(p.x - o.x, p.z - o.z) < (r || o.r || 1.8) && Math.abs(p.y - (o.y || 0)) < 2.6); },
     /* промені над цілями; ok: правильна ціль, для автотесту */
-    mark(list, ok) { me.targets = list; me.ok = ok || list[0]; while (me.beams.length < list.length) { const b = new THREE.Mesh(beamGeo, beamMat); g.add(b); me.beams.push(b); } me.beams.forEach((b, k) => { b.visible = !!list[k]; }); },
+    mark(list, ok) { me.targets = list; me.ok = ok || list[0]; while (me.beams.length < list.length) { const b = new THREE.Mesh(beamGeo, beamMat); g.add(b); me.beams.push(b); } me.beams.forEach((b, k) => { b.visible = !!list[k] && !me.noBeam; }); },
     /* чекає, поки герой торкнеться однієї з цілей. edge: спершу треба вийти з кола */
     touch(list, o = {}) {
       me.noArrow = !!o.edge; if (!o.quiet) me.mark(list, o.ok); else me.ok = o.ok || list[0];
@@ -171,7 +176,7 @@ function makeLevel(i, def, g, humans) {
       for (const len of lens) {
         const seq = []; while (seq.length < len) { const p = rnd(pads); if (p !== seq[seq.length - 1]) seq.push(p); }
         for (;;) {
-          me.say('Дивись і запам’ятовуй'); me.frozen = true; await me.wait(1.1); for (const p of seq) { me.hit(p, type); await me.wait(0.72); } me.frozen = false; me.say('Тепер ти!');
+          me.say('Дивись і запам’ятовуй'); me.frozen = true; humans.forEach((p, j) => { Object.assign(p, { x: cx + (j - (humans.length - 1) / 2) * 1.2, z: cz, vx: 0, vz: 0 }); A.burst(p.x, p.y + 1, p.z, '#ffffff', 8, 3); }); await me.wait(1.1); for (const p of seq) { me.hit(p, type); await me.wait(0.72); } me.frozen = false; me.say('Тепер ти!');
           let good = true; for (const want of seq) { const t = await me.touch(pads, { quiet: true, edge: true, ok: want }); if (t !== want) { good = false; me.oops('Бум! Послухай ще раз'); break; } me.hit(t, type); }
           await me.wait(0.6); if (good) break;
         }
@@ -227,9 +232,9 @@ function makeLevel(i, def, g, humans) {
 
 /* ================= Рух по платформах ================= */
 let jump = 0; const wv = new THREE.Vector3();
-const wantJump = e => { if (A.state === 'adv' && !$('jump').hidden) { e.preventDefault(); A.wake(); jump = 0.18; } };
+const wantJump = e => { if (A.state === 'play' && A.soloMan()) { e.preventDefault(); A.wake(); A.soloMan().jumpReq = 0.18; } if (A.state === 'adv' && !$('jump').hidden) { e.preventDefault(); A.wake(); jump = 0.18; } };
 $('jump').addEventListener('pointerdown', wantJump);
-addEventListener('keydown', e => { if (e.code === 'Space' && L && !$('jump').hidden && $('task').hidden) wantJump(e); });
+addEventListener('keydown', e => { if (e.code === 'Space' && (L || A.state === 'play') && !$('jump').hidden && $('task').hidden) wantJump(e); });
 const inside = (q, x, z, m) => q.r ? hyp(x - q.x, z - q.z) < q.r + m : Math.abs(x - q.x) < q.hw + m && Math.abs(z - q.z) < q.hd + m;
 function move(p, dt) {
   const max = 8.2, k = 1 - Math.exp(-dt * (p.air ? 7 : 13)), r = 0.55;
@@ -264,7 +269,8 @@ BM.adv = {
   },
   /* позначка з відстанню до цілі, видна й тоді, коли ціль за краєм екрана */
   overlay(cam) {
-    const w = $('way'), p = L && L.p; document.body.classList.toggle('inpanel', !!L && !!(L.frozen || L.busy)); document.body.classList.toggle('busy', !!L && !!L.busy); let t = null, best = 1e9; if (p && !L.noArrow && !L.frozen && !L.busy) for (const q of L.targets) { const d = hyp(q.x - p.x, q.z - p.z); if (d < best) { best = d; t = q; } }
+    if (L) L.beams.forEach((b, k) => { b.visible = !!L.targets[k] && !L.noBeam && hyp(cam.position.x - b.position.x, cam.position.z - b.position.z) > 5; });
+    const w = $('way'), p = L && L.p; document.body.classList.toggle('inpanel', !!L && (!$('task').hidden || !!L.busy)); document.body.classList.toggle('busy', !!L && !!L.busy); let t = null, best = 1e9; if (p && !L.noArrow && !L.frozen && !L.busy) for (const q of L.targets) { const d = hyp(q.x - p.x, q.z - p.z); if (d < best) { best = d; t = q; } }
     if (!t || best < 3) { w.hidden = true; return; } w.hidden = false; wv.set(t.x, (t.y || 0) + 3, t.z).project(cam); const back = wv.z > 1; let x = back ? -wv.x : wv.x, y = back ? -1 : wv.y; const m = Math.max(Math.abs(x) / 0.84, Math.abs(y) / 0.62, back ? 1.001 : 0), out = m > 1; if (out) { const k = Math.max(Math.abs(x) / 0.84, Math.abs(y) / 0.62) || 1; x /= k; y = Math.max(-0.22, y / k); }
     w.style.transform = `translate(${(x + 1) / 2 * innerWidth}px,${(1 - y) / 2 * innerHeight}px) translate(-50%,-50%)`; w.classList.toggle('out', out); w.firstElementChild.style.transform = `rotate(${out ? Math.atan2(x * innerWidth, y * innerHeight) : Math.PI}rad)`; w.lastElementChild.textContent = Math.round(best) + ' м';
   },

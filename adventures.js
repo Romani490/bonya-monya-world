@@ -34,14 +34,14 @@ BM.LEVELS.push({
     const spots = [[-8, 5, 'hare'], [9, 4, 'squirrel'], [1, -5, 'hedgehog']].map(([x, z, k]) => {
       const t = A.canvasTex(256, 256, c => drawTrack(c, k, 2)); for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.x = -PI / 2; m.position.set(x + i * 0.5, 0.05 + i * 0.01, z - i * 2.7); L.g.add(m); } return { x, z, k };
     });
-    let left = [...spots], n = 0;
+    let left = L.part(0) ? [...spots] : [], n = 0;
     while (left.length) {
       const s = await L.touch(left, { r: 2 }); left = left.filter(q => q !== s); const c = document.createElement('canvas'); c.width = 256; c.height = 200; const x = c.getContext('2d'); x.fillStyle = '#f2dfb8'; x.fillRect(0, 0, 256, 200); x.translate(0, -30); drawTrack(x, s.k, 2);
       await L.ask({ title: 'Чий це слід?', text: 'Придивися до лапок і до того, як вони стоять.', pic: `<img src="${c.toDataURL()}" width="220" alt="Сліди на землі">`, cols: 3, options: Object.keys(TRACKS).map(k => ({ h: TRACKS[k].e, t: TRACKS[k].who, ok: k === s.k, say: k === s.k ? TRACKS[k].say : '' })) }); L.step(++n);
     }
 
     const z = { squirrel: L.npc('squirrel', 13, 3), hare: L.npc('hare', -13, 4), hedgehog: L.npc('hedgehog', 5, 9) }; for (const k in z) z[k].k = k;
-    L.goal('Підбіжи до звірятка й відведи його додому', 3); let wait = Object.values(z); n = 0;
+    L.goal('Підбіжи до звірятка й відведи його додому', 3); let wait = L.part(1) ? Object.values(z) : []; n = 0; if (!wait.length) for (const q of Object.values(z)) { q.x = H[q.k].x + 1.8; q.z = H[q.k].z + 1.6; }
     while (wait.length) {
       const a = await L.touch(wait, { r: 2.2 }); a.follow = a.by; A.sfx.candy(4); L.say(`${TRACKS[a.k].who} іде за тобою. Де ${a.k === 'squirrel' ? 'її' : 'його'} домівка?`);
       const doors = Object.keys(H).map(k => Object.assign(H[k], { k }));
@@ -52,21 +52,21 @@ BM.LEVELS.push({
 
     L.goal('Їжачок забув, де лишив яблука. Знайди п’ять', 5); L.say('Ой! А де ж мої яблука?');
     const gags = ['О, точно! Під кущем!', 'Хто його сюди поклав? Я?', 'Яблуко! А я думав, це шапка', 'Згадав! Ні, знову забув', 'Усі тут! А що ми шукали?'];
-    await L.gather([[-14, -3], [14, -4], [-5, 12], [8, 13], [-4, -9]].map(([x, z]) => ({ x, z, m: L.bob(L.add([P('ball', '#ff3b3b', [0, 0, 0], [0.55, 0.5, 0.55]), P('cyl', '#6b3d1a', [0, 0.6, 0], [0.06, 0.35, 0.06]), P('ball', '#4fc24a', [0.2, 0.62, 0], [0.24, 0.07, 0.13])], x, 0.8, z)) })), (_, k) => L.say(gags[k - 1]));
+    if (L.part(2)) await L.gather([[-14, -3], [14, -4], [-5, 12], [8, 13], [-4, -9]].map(([x, z]) => ({ x, z, m: L.bob(L.add([P('ball', '#ff3b3b', [0, 0, 0], [0.55, 0.5, 0.55]), P('cyl', '#6b3d1a', [0, 0.6, 0], [0.06, 0.35, 0.06]), P('ball', '#4fc24a', [0.2, 0.62, 0], [0.24, 0.07, 0.13])], x, 0.8, z)) })), (_, k) => L.say(gags[k - 1]));
 
     L.goal('Грибочки танцюють. Повтори: ставай на них у тому самому порядку', 2);
     const cols = ['#ff4b4b', '#ffb52e', '#28b4ff', '#8d4bff', '#ff6fb0'], pads = cols.map((c, i) => { const q = at(-PI / 2 + i * PI * 2 / 5, 5.6); L.add([P('cyl', '#fff3e0', [0, 0.7, 0], [0.35, 1.4, 0.35]), P('ball', c, [0, 1.5, 0], [0.95, 0.6, 0.95]), P('ball', '#ffffff', [0.3, 1.95, 0.4], 0.15), P('ball', '#ffffff', [-0.4, 1.85, 0.3], 0.18)], q.x * 1.25, 0, q.z * 1.25); return L.pad(q.x, q.z, c, 1.5, [392, 440, 523, 587, 659][i]); });
-    L.mark([{ x: 0, z: 0 }]); await L.touch([{ x: 0, z: 0 }], { r: 2 }); await L.sequence(pads, [3, 4]);
+    if (L.part(3)) { await L.touch([{ x: 0, z: 0 }], { r: 2 }); await L.sequence(pads, [3, 4]); }
 
     const beasts = [['🦊', 'Лисичка'], ['🐿️', 'Білочка'], ['🦉', 'Сова'], ['🐸', 'Жабка'], ['🦌', 'Олень'], ['🐻', 'Ведмідь']]; L.goal('Впізнай звірят за тінню', 2);
-    for (let i = 0; i < 2; i++) { const set = shuffle(beasts).slice(0, 4); await L.ask({ title: 'Чия це тінь?', pic: `<span class="em shadow">${set[0][0]}</span>`, options: set.map((b, k) => ({ h: b[0], t: b[1], ok: !k })) }); L.step(i + 1); }
+    if (L.part(4)) for (let i = 0; i < 2; i++) { const set = shuffle(beasts).slice(0, 4); await L.ask({ title: 'Чия це тінь?', pic: `<span class="em shadow">${set[0][0]}</span>`, options: set.map((b, k) => ({ h: b[0], t: b[1], ok: !k })) }); L.step(i + 1); }
 
     L.goal('Знайди п’ять відмінностей', 5);
-    await L.panel('Знайди 5 відмінностей', 'Торкайся відмінностей на нижньому малюнку.', `<div class="tpic">${scene5(0)}</div><div class="tpic" style="position:relative" id="diff">${scene5(1)}</div>`, (b, close, msg) => {
+    if (L.part(5)) await L.panel('Знайди 5 відмінностей', 'Торкайся відмінностей на нижньому малюнку.', `<div class="tpic">${scene5(0)}</div><div class="tpic" style="position:relative" id="diff">${scene5(1)}</div>`, (b, close, msg) => {
       const box = b.querySelector('#diff'); let k = 0; [[262, 32], [148, 112], [236, 82], [46, 128], [190, 28]].forEach(([x, y]) => { const q = document.createElement('button'); q.dataset.ok = ''; q.setAttribute('aria-label', 'Місце на малюнку'); q.style.cssText = `position:absolute;left:${x / 3 - 8.5}%;top:${y / 1.7 - 15}%;width:17%;height:30%;border-radius:50%`; box.append(q); q.onclick = e => { e.stopPropagation(); if (q.disabled) return; q.disabled = true; q.removeAttribute('data-ok'); q.style.border = '4px solid #e3237b'; A.sfx.candy(++k * 2); L.step(k); msg(`Знайдено ${k} з 5`); if (k === 5) setTimeout(close, 900); }; }); box.onclick = () => msg('Тут однаково. Шукай далі!');
     });
 
-    L.goal('Склади карту лісу');
+    L.part(6); L.goal('Склади карту лісу');
     await L.panel('Склади карту', 'Торкнися двох шматочків, щоб поміняти їх місцями.', '<div class="grid" style="grid-template-columns:repeat(3,1fr)"></div>', (b, close, msg) => {
       const src = mapPic(), g = b.firstElementChild; let t; do t = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]); while (t.filter((v, i) => v === i).length > 3); let sel = -1, end = false;
       const paint = () => { const bad = t.findIndex((v, i) => v !== i); g.innerHTML = t.map((v, i) => `<button data-i="${i}" ${bad >= 0 && i === (sel < 0 ? bad : sel === bad ? t.indexOf(bad) : bad) ? 'data-ok' : ''} class="${i === sel ? 'sel' : ''}" aria-label="Шматочок ${i + 1}" style="background:url(${src}) ${v % 3 * 50}% ${Math.floor(v / 3) * 50}%/300%"></button>`).join(''); };
@@ -81,7 +81,7 @@ BM.LEVELS.push({
   story: 'Між островами зникли мости. Щоб пройти далі, треба побудувати переправи.',
   tasks: ['Обери довжину моста', 'Склади міст із блоків', 'Перестрибай рухомі платформи', 'Знайди дошку, що тебе витримає', 'Увімкни міст важелями'], end: 'П’ять переправ збудовано. Справжня інженерка!',
   async run(L) {
-    L.sky('#d6f0ff'); L.goal('Перейди п’ять проваль', 5);
+    L.sky('#d6f0ff'); L.humans.forEach(p => { p.z = 3.4; }); L.goal('Перейди п’ять проваль', 5);
     const Z = [0, -19, -38, -64, -83, -102], top = ['#7ed957', '#ffd36b', '#ff9fc7', '#9fe0ff', '#c3a4ff', '#7ed957'];
     const sea = new THREE.Mesh(new THREE.CircleGeometry(150, 48), new THREE.MeshStandardMaterial({ color: '#35a9ea', roughness: 0.3 })); sea.rotation.x = -PI / 2; sea.position.set(0, -7.2, -50); L.g.add(sea);
     const d = []; Z.forEach((z, i) => { L.island(0, z, 6, 0, top[i], '#b0764a'); d.push(...L.tree(-4.2, z + 1.5, i % 2 ? '#ff8cc6' : '#3fb35a', 0.8), P('low', '#8a7aa8', [4.4, 0.2, z + 2.4], [0.9, 0.6, 0.7]), P('ball', ['#ffffff', '#ffe14d', '#ff5fa8'][i % 3], [3.2, 0.15, z + 3.6], 0.25)); L.coins([[-2.5, 0, z - 1], [2.5, 0, z + 1]]); if (i === 1 || i === 2) { L.block(-3.2, z - 2.2, 1.8, 1.6, '#ff7eb6'); L.coins([[-3.2, 1.6, z - 2.2]]); } }); L.add(d);
@@ -165,24 +165,25 @@ BM.LEVELS.push({
     stall(-12.5, 4, '#ff4b4b', '🍎'); stall(12.5, 4, '#ffb52e', '🍌'); stall(-8, 12, '#28b4ff', '🍦'); stall(8, 12, '#19c37d', '🍉'); L.add(d);
 
     L.parkour(0, -14.4); L.humans.forEach(p => { p.z = 10; }); L.goal('Рознеси посилки. Номер будинку треба порахувати', 4); const jobs = shuffle([['3 + 4', 7], ['20 − 8', 12], ['3 × 5', 15], ['18 : 2', 9]]); let k = 0;
-    for (const [q, n] of jobs) {
+    if (!L.part(0)) coins = 20; else for (const [q, n] of jobs) {
       await L.touch([{ x: 0, z: 7.6 }], { r: 1.8 }); const box = L.carry(L.add([P('box', '#e8b877', [0, 0, 0], [0.9, 0.8, 0.9]), P('box', '#e3237b', [0, 0, 0], [0.95, 0.84, 0.18])]), L.p); A.sfx.candy(3); A.$('gtext').textContent = `Посилка в будинок № ${q}`;
       const doors = hs.map(([x, z, n]) => ({ x: x * 0.78, z: z * 0.78 + 1, n })); for (;;) { const h = await L.touch(doors, { edge: true, r: 2, ok: doors.find(h => h.n === n) }); if (h.n === n) break; L.oops(`Це № ${h.n}. А скільки буде ${q}?`); }
       L.drop(box); box.visible = false; coins += 5; L.step(++k); L.yes(`${q} = ${n}. +5 монет, разом ${coins}!`, L.p); await L.wait(0.5);
     }
 
     L.goal('Купи: яблуко за 5, банан за 7, морозиво за 6', 3); let buy = [{ x: -11, z: 6.4, e: '🍎', t: 'Яблуко', c: 5 }, { x: 11, z: 6.4, e: '🍌', t: 'Банан', c: 7 }, { x: -6.6, z: 9.6, e: '🍦', t: 'Морозиво', c: 6 }]; k = 0;
+    if (!L.part(1)) { buy = []; coins = 2; }
     while (buy.length) { const s = await L.touch(buy, { r: 1.9 }); buy = buy.filter(q => q !== s); const r = coins - s.c; await L.ask({ title: `${s.t}: ${s.c} монет`, text: `У тебе ${coins} монет. Скільки лишиться?`, pic: em(s.e), cols: 3, options: [r, r + 2, r > 2 ? r - 2 : r + 1].map((v, i) => ({ t: String(v), ok: !i, say: i ? `Порахуй: ${coins} − ${s.c}` : `${coins} − ${s.c} = ${r}` })) }); coins = r; L.step(++k); }
 
-    L.goal('Підійди до продавця-пінгвіна'); const pen = L.npc('penguin', 5.4, 8.6); pen.yaw = -0.4; await L.touch([pen], { r: 2.3 });
-    await L.ask({ title: 'Пінгвін хитрує', text: `«Величезний кавун за ціною яблука! Лише 5 монет!» А в тебе ${coins} монети. Що робити?`, pic: em('🐧') + em('🍉'), cols: 1, options: [{ t: 'Подякувати й відмовитися: грошей не вистачає', ok: true, say: 'Мудро! Пінгвін поважно вклонився.' }, { t: 'Узяти кавун і втекти', say: 'Е ні, це вже крадіжка!' }, { t: 'Пообіцяти заплатити колись', say: 'Борг псує дружбу. Подумай ще.' }] }); pen.mood = 'cheer';
+    L.goal('Підійди до продавця-пінгвіна'); const pen = L.npc('penguin', 5.4, 8.6); pen.yaw = -0.4; const trick = L.part(2); if (trick) await L.touch([pen], { r: 2.3 });
+    if (trick) await L.ask({ title: 'Пінгвін хитрує', text: `«Величезний кавун за ціною яблука! Лише 5 монет!» А в тебе ${coins} монети. Що робити?`, pic: em('🐧') + em('🍉'), cols: 1, options: [{ t: 'Подякувати й відмовитися: грошей не вистачає', ok: true, say: 'Мудро! Пінгвін поважно вклонився.' }, { t: 'Узяти кавун і втекти', say: 'Е ні, це вже крадіжка!' }, { t: 'Пообіцяти заплатити колись', say: 'Борг псує дружбу. Подумай ще.' }] }); pen.mood = 'cheer';
     L.goal('Обери найвигідніше', 3); const deals = [
       ['Де одне яблуко дешевше?', [['🍎', '1 яблуко за 5 монет', 0, 'Тут одне коштує 5.'], ['🍎🍎🍎', '3 яблука за 12 монет', 1, '12 : 3 = 4 монети за одне. Дешевше!']]],
       ['Де один олівець дешевший?', [['✏️✏️', '2 олівці за 6 монет', 1, '6 : 2 = 3 монети. Найвигідніше!'], ['✏️✏️✏️✏️', '4 олівці за 16 монет', 0, '16 : 4 = 4 монети за один. А в іншому наборі?']]],
       ['Потрібен один м’ячик. Що розумніше?', [['⚽', '1 м’ячик за 8 монет', 1, 'Саме так! Навіщо платити за зайве?'], ['⚽⚽⚽', '3 м’ячики за 21 монету', 0, 'За штуку дешевше, але тобі потрібен лише один.']]]
-    ]; k = 0; for (const [t, o] of deals) { await L.ask({ title: t, cols: 1, options: o.map(([h, t, ok, say]) => ({ h, t, ok: !!ok, say })), hint: false }); L.step(++k); }
+    ]; k = 0; if (L.part(3)) for (const [t, o] of deals) { await L.ask({ title: t, cols: 1, options: o.map(([h, t, ok, say]) => ({ h, t, ok: !!ok, say })), hint: false }); L.step(++k); }
 
-    L.goal('Купи три товари на 12 монет');
+    L.part(4); L.goal('Купи три товари на 12 монет');
     await L.panel('Три товари на 12 монет', 'Обери рівно три товари так, щоб вистачило грошей.', `<div class="opts2 c3">${[['📘', 5], ['🧸', 9], ['🍪', 3], ['🎈', 4], ['🎁', 8], ['🧃', 6]].map(([e, c]) => `<button data-c="${c}"><span class="em">${e}</span>${c}</button>`).join('')}</div><button class="big" style="margin-top:12px">Купити</button>`, (b, close, msg) => {
       let end = false; const bt = [...b.querySelectorAll('.opts2 button')], go = b.querySelector('.big'), sum = () => bt.filter(q => q.classList.contains('sel')).reduce((a, q) => a + +q.dataset.c, 0), paint = () => { const s = bt.filter(q => q.classList.contains('sel')), w = s.find(q => ![3, 4, 5].includes(+q.dataset.c)); bt.forEach(q => q.toggleAttribute('data-ok', w ? q === w : [3, 4, 5].includes(+q.dataset.c) && !q.classList.contains('sel'))); go.toggleAttribute('data-ok', !w && s.length === 3); msg(`Обрано ${s.length}, разом ${sum()} монет`); };
       b.querySelector('.opts2').onclick = e => { const q = e.target.closest('button'); if (q && !end) { q.classList.toggle('sel'); A.sfx.candy(2); paint(); } }; go.onclick = () => { if (end) return; const n = bt.filter(q => q.classList.contains('sel')).length, s = sum(); if (n === 3 && s <= 12) { end = true; A.sfx.gold(); msg('Вистачило! Чудовий план.'); setTimeout(close, 1100); } else { L.oops(); msg(n !== 3 ? 'Потрібно рівно три товари.' : `Разом ${s}, а в тебе 12. Знайди дешевші.`); } }; paint();
@@ -204,18 +205,18 @@ BM.LEVELS.push({
     if (A.opt.mute) A.$('mute').click(); const R = 16; L.sky('#e3c9ff', '#d9bdf5'); L.arena(R, ['#5b3a9e', '#6644ac', '#523392'], ['#3d2478', '#2b1758', '#ffd02e', '#ff5fa8']);
     const d = []; for (let i = 0; i < 26; i++) { const a = PI + i / 25 * PI, q = at(a, R + 0.2); d.push(P('box', i % 2 ? '#ffffff' : '#241348', [q.x, 1.2, q.z], [1.5, 2.6, 0.7], [0, -a + PI / 2, 0])); } L.add(d);
     L.parkour(0, 13); L.goal('Збери ноти, що розлетілися', 6); L.say('Увімкни звук на телефоні!'); let i = 0;
-    await L.gather([[-10, 2], [10, 1], [-6, -9], [6, -9], [0, -12], [0, 9]].map(([x, z], k) => ({ x, z, m: L.bob(L.add([P('ball', ['#ffd02e', '#ff5fa8', '#28e0ff'][k % 3], [0, 0, 0], [0.5, 0.38, 0.4], [0, 0, 0.4]), P('box', '#ffffff', [0.42, 0.95, 0], [0.12, 1.8, 0.12]), P('box', '#ffffff', [0.72, 1.65, 0], [0.7, 0.28, 0.12], [0, 0, -0.4])], x, 0.9, z)) })), () => tone([523, 587, 659, 784, 880, 1047][i++], 0, 0.4, 'triangle', 0.2));
+    if (L.part(0)) await L.gather([[-10, 2], [10, 1], [-6, -9], [6, -9], [0, -12], [0, 9]].map(([x, z], k) => ({ x, z, m: L.bob(L.add([P('ball', ['#ffd02e', '#ff5fa8', '#28e0ff'][k % 3], [0, 0, 0], [0.5, 0.38, 0.4], [0, 0, 0.4]), P('box', '#ffffff', [0.42, 0.95, 0], [0.12, 1.8, 0.12]), P('box', '#ffffff', [0.72, 1.65, 0], [0.7, 0.28, 0.12], [0, 0, -0.4])], x, 0.9, z)) })), () => tone([523, 587, 659, 784, 880, 1047][i++], 0, 0.4, 'triangle', 0.2));
     const pads = [['#ff4b4b', 523], ['#ffb52e', 587], ['#19c37d', 659], ['#28b4ff', 784], ['#ff6fd0', 880]].map(([c, f], i) => { const q = at(-PI / 2 + i * PI * 2 / 5, 6); return L.pad(q.x, q.z, c, 1.8, f); });
-    L.goal('Повтори мелодію: ставай на кнопки в тому самому порядку', 3); L.say('Стань у центр'); await L.touch([{ x: 0, z: 0 }], { r: 2 }); await L.sequence(pads, [3, 4, 5]);
+    L.goal('Повтори мелодію: ставай на кнопки в тому самому порядку', 3); if (L.part(1)) { L.say('Стань у центр'); await L.touch([{ x: 0, z: 0 }], { r: 2 }); await L.sequence(pads, [3, 4, 5]); }
 
     const N = [523, 587, 659, 784, 880], tune = () => Array.from({ length: 4 }, () => rnd(N)), listen = (list, label) => b => { const r = document.createElement('div'); r.className = 'opts2 c' + list.length; r.style.marginBottom = '14px'; r.innerHTML = list.map((_, i) => `<button class="chipb"><span class="em">🔊</span>${label(i)}</button>`).join(''); b.prepend(r); [...r.children].forEach((q, i) => { q.onclick = e => { e.stopPropagation(); A.wake(); list[i](); }; }); };
     L.goal('Знайди однакові мелодії', 2);
-    for (let k = 0; k < 2; k++) { const a = tune(), other = () => { let b; do { b = [...a]; b[1 + Math.floor(Math.random() * 3)] = rnd(N); if (k === 0) b = tune(); } while (b.join() === a.join()); return b; }, set = shuffle([[a, true], [other(), false], [other(), false]]); if (new Set(set.map(s => s[0].join())).size < 3) { k--; continue; } await L.ask({ title: 'Яка мелодія така сама?', text: 'Послухай зразок, потім номери 1, 2 і 3.', cols: 3, keep: true, setup: listen([() => playTune(a), ...set.map(s => () => playTune(s[0]))], i => i ? String(i) : 'Зразок'), options: set.map(([, ok], i) => ({ t: 'Номер ' + (i + 1), ok, say: ok ? '' : 'Послухай ще раз, де нота змінилася' })) }); L.step(k + 1); }
+    if (L.part(2)) for (let k = 0; k < 2; k++) { const a = tune(), other = () => { let b; do { b = [...a]; b[1 + Math.floor(Math.random() * 3)] = rnd(N); if (k === 0) b = tune(); } while (b.join() === a.join()); return b; }, set = shuffle([[a, true], [other(), false], [other(), false]]); if (new Set(set.map(s => s[0].join())).size < 3) { k--; continue; } await L.ask({ title: 'Яка мелодія така сама?', text: 'Послухай зразок, потім номери 1, 2 і 3.', cols: 3, keep: true, setup: listen([() => playTune(a), ...set.map(s => () => playTune(s[0]))], i => i ? String(i) : 'Зразок'), options: set.map(([, ok], i) => ({ t: 'Номер ' + (i + 1), ok, say: ok ? '' : 'Послухай ще раз, де нота змінилася' })) }); L.step(k + 1); }
     L.goal('Вгадай інструмент за звуком', 3); let k = 0;
-    for (const key of shuffle(Object.keys(INSTR)).slice(0, 3)) { await L.ask({ title: 'Що це звучить?', setup: listen([INSTR[key].f], () => 'Слухати'), options: Object.keys(INSTR).map(q => ({ h: INSTR[q].e, t: INSTR[q].t, ok: q === key })) }); L.step(++k); }
-    L.goal('Знайди зайвий звук'); { const set = shuffle([['trumpet', 0], ['trumpet', 0], ['drum', 1]]); await L.ask({ title: 'Який звук зайвий?', cols: 3, keep: true, setup: listen(set.map(s => INSTR[s[0]].f), i => String(i + 1)), options: set.map(([, ok], i) => ({ t: 'Номер ' + (i + 1), ok: !!ok })) }); }
+    if (L.part(3)) for (const key of shuffle(Object.keys(INSTR)).slice(0, 3)) { await L.ask({ title: 'Що це звучить?', setup: listen([INSTR[key].f], () => 'Слухати'), options: Object.keys(INSTR).map(q => ({ h: INSTR[q].e, t: INSTR[q].t, ok: q === key })) }); L.step(++k); }
+    L.goal('Знайди зайвий звук'); if (L.part(4)) { const set = shuffle([['trumpet', 0], ['trumpet', 0], ['drum', 1]]); await L.ask({ title: 'Який звук зайвий?', cols: 3, keep: true, setup: listen(set.map(s => INSTR[s[0]].f), i => String(i + 1)), options: set.map(([, ok], i) => ({ t: 'Номер ' + (i + 1), ok: !!ok })) }); }
 
-    L.goal('Створи свою мелодію: стань на п’ять будь-яких кнопок', 5); L.say('Тепер ти композиторка!'); const mine = [];
+    L.part(5); L.goal('Створи свою мелодію: стань на п’ять будь-яких кнопок', 5); L.say('Тепер ти композиторка!'); const mine = [];
     while (mine.length < 5) { const p = await L.touch(pads, { quiet: true, edge: true, ok: pads[mine.length] }); L.hit(p); mine.push(p); L.step(mine.length); }
     await L.wait(0.7); L.goal('Слухай: це твоя мелодія!'); const fr = L.buddies([[-3, -2], [3, -2], [0, -4]]); [...fr, ...L.humans].forEach(p => { p.mood = 'cheer'; }); for (let r = 0; r < 2; r++) for (const p of mine) { L.hit(p); await L.wait(0.38); } await L.wait(0.6);
   }
@@ -237,15 +238,15 @@ BM.LEVELS.push({
     L.tick(() => { for (const p of L.humans) if (!p.air) for (const [x, z] of lava) if (Math.hypot(p.x - x, p.z - z) < 1.5) { p.vy = 9; p.air = true; const d = Math.hypot(p.x - x, p.z - z) || 1; p.vx = (p.x - x) / d * 11; p.vz = (p.z - z) / d * 11; L.say('Ай, гаряче!'); A.tone(700, 0, 0.2, 'sawtooth', 0.08, 300); } });
 
     L.parkour(11.5, -10.5, ['#ff9d3d', '#ffd02e', '#ff6a1f']); L.goal('Знайди чотири важелі. Обходь гарячі калюжі', 4);
-    await L.gather([[-15, 3], [15, 2], [-10, 13], [11, 12]].map(([x, z]) => { const m = L.add([P('box', '#8a8fa8', [0, 0.3, 0], [1.4, 0.6, 1])], x, 0, z), h = L.add([P('cyl', '#d9dced', [0, 0.8, 0], [0.12, 1.6, 0.12]), P('ball', '#ff3b3b', [0, 1.7, 0], 0.32)], x, 0.4, z); h.rotation.z = 0.7; return { x, z, h }; }), t => { t.h.rotation.z = -0.7; A.tone(300, 0, 0.15, 'square', 0.1, 500); L.say('Клац!'); });
+    if (L.part(0)) await L.gather([[-15, 3], [15, 2], [-10, 13], [11, 12]].map(([x, z]) => { const m = L.add([P('box', '#8a8fa8', [0, 0.3, 0], [1.4, 0.6, 1])], x, 0, z), h = L.add([P('cyl', '#d9dced', [0, 0.8, 0], [0.12, 1.6, 0.12]), P('ball', '#ff3b3b', [0, 1.7, 0], 0.32)], x, 0.4, z); h.rotation.z = 0.7; return { x, z, h }; }), t => { t.h.rotation.z = -0.7; A.tone(300, 0, 0.15, 'square', 0.1, 500); L.say('Клац!'); });
 
     L.goal('Віднеси три крижинки в охолоджувач', 3); let k = 0;
-    for (const [x, z] of [[-14, -5], [14, -6], [1, 15]]) { const ice = L.add([P('oct', '#bff0ff', [0, 0, 0], [0.7, 0.95, 0.7])], x, 1.1, z); await L.touch([{ x, z }], { r: 1.8 }); L.carry(ice, L.p); A.sfx.candy(6); await L.touch([{ x: 0, z: 2.7 }], { r: 1.7 }); L.drop(ice); ice.visible = false; calm += 0.3; L.step(++k); L.yes('Пшшш! Прохолодніше', { x: 0, z: 1.5, y: 1.5 }); }
+    if (L.part(1)) for (const [x, z] of [[-14, -5], [14, -6], [1, 15]]) { const ice = L.add([P('oct', '#bff0ff', [0, 0, 0], [0.7, 0.95, 0.7])], x, 1.1, z); await L.touch([{ x, z }], { r: 1.8 }); L.carry(ice, L.p); A.sfx.candy(6); await L.touch([{ x: 0, z: 2.7 }], { r: 1.7 }); L.drop(ice); ice.visible = false; calm += 0.3; L.step(++k); L.yes('Пшшш! Прохолодніше', { x: 0, z: 1.5, y: 1.5 }); }
 
     L.goal('Розподіли ролі в команді', 3); const roles = [['Боня', 'смілива, допитлива й турботлива', 'Хто перевірить темну печеру?', '#f0459a'], ['Моня', 'енергійна, весела й кмітлива', 'Хто швидко побіжить із повідомленням?', '#1f86e8'], ['Пандуся', 'розумна, спокійна й дуже дружня', 'Хто спокійно порахує час до пуску?', '#28a745']], pic = n => A.heroes.find(h => h.h.name === n).pic; k = 0;
-    for (const [n, why, q] of roles) { await L.ask({ title: q, text: 'Подумай, хто яка за характером.', cols: 3, keep: true, setup: b => b.querySelectorAll('.opts2 button').forEach((c, i) => c.insertAdjacentHTML('afterbegin', `<img src="${pic(roles[i][0])}" width="64" alt="" style="display:block;margin:auto">`)), options: roles.map(r => ({ t: r[0], ok: r[0] === n, say: r[0] === n ? `${n}: ${why}.` : `${r[0]}: ${r[1]}. Може, хтось інший?` })) }); L.step(++k); }
+    if (L.part(2)) for (const [n, why, q] of roles) { await L.ask({ title: q, text: 'Подумай, хто яка за характером.', cols: 3, keep: true, setup: b => b.querySelectorAll('.opts2 button').forEach((c, i) => c.insertAdjacentHTML('afterbegin', `<img src="${pic(roles[i][0])}" width="64" alt="" style="display:block;margin:auto">`)), options: roles.map(r => ({ t: r[0], ok: r[0] === n, say: r[0] === n ? `${n}: ${why}.` : `${r[0]}: ${r[1]}. Може, хтось інший?` })) }); L.step(++k); }
 
-    L.goal('Клич друзів по одному й став кожну на кнопку. Останню кнопку тримай ти', 4); L.buddies([[-4, 6], [0, 7], [4, 6]]);
+    L.part(3); L.goal('Клич друзів по одному й став кожну на кнопку. Останню кнопку тримай ти', 4); L.buddies([[-4, 6], [0, 7], [4, 6]]);
     const btns = [['#f0459a', -11, 0], ['#1f86e8', 11, 0], ['#f2a900', -8, 9], ['#28a745', 8, 6]].map(([c, x, z], i) => L.pad(x, z, c, 1.5, 392 + i * 80));
     const lever = { x: 0, z: 2.7, gag() { L.miss += 0.5; popcorn(5); L.say('Ще не всі на місцях! Лови попкорн!'); } }; L.label('Пуск', 0, 2.6, 1.6, 0.4, '#e3237b');
     await L.team(btns, lever); popcorn(16); calm = 1.4; L.sky('#ffffff', '#a9e2ff'); [...L.friends, ...L.humans].forEach(p => { p.mood = 'cheer'; }); L.goal('Система охолодження працює!'); await L.wait(2.6);
@@ -299,19 +300,21 @@ BM.LEVELS.push({
     L.add([P('box', '#5aa7c9', [0, 0.03, -10], [34, 0.06, 4.4]), P('box', '#c98a4b', [0, 0.12, -10], [2.8, 0.2, 5])]); const bins = [['Папір', '#1f86e8', -6, 'paper'], ['Пластик', '#f2b200', 0, 'plastic'], ['Скло', '#28a745', 6, 'glass']].map(([n, c, x, k]) => { L.add([P('box', c, [0, 1, 0], [1.8, 2, 1.6]), P('box', '#ffffff', [0, 2.1, 0], [2, 0.25, 1.8])], x, 0, -5.4); L.obs.push({ x, z: -5.4, r: 1.3 }); L.label(n, x, 3.5, -5.2, 0.52, c); return { x, z: -3.4, k, n }; });
 
     L.parkour(0, -14.6); L.goal('Підніми сміття й віднеси у правильний бак', 6); const kinds = shuffle([['📰', 'paper', 'Газета'], ['📦', 'paper', 'Коробка'], ['🧴', 'plastic', 'Пляшка від шампуню'], ['🥤', 'plastic', 'Пластиковий стакан'], ['🍯', 'glass', 'Скляна банка'], ['🍾', 'glass', 'Скляна пляшка']]), spots = [[-10, 3], [9, 2], [-4, 8], [5, 9], [-13, 8], [13, 8]]; let left = kinds.map(([e, k, n], i) => ({ x: spots[i][0], z: spots[i][1], k, n, m: L.bob(L.pic(e, spots[i][0], 1, spots[i][1], 1.7)) })), k = 0;
+    if (!L.part(0)) { left.forEach(q => { q.m.visible = false; }); left = []; }
     while (left.length) { const t = await L.touch(left, { r: 1.7 }); left = left.filter(q => q !== t); t.m.stopBob(); L.carry(t.m, t.by); A.sfx.candy(4); L.say(`${t.n}. Куди?`); for (;;) { const b = await L.touch(bins, { r: 1.7, edge: true, ok: bins.find(b => b.k === t.k) }); if (b.k === t.k) break; L.oops(`${t.n}: це не «${b.n}»`); } L.drop(t.m); t.m.visible = false; L.step(++k); L.yes('Хрум! Смачного, баку!', { x: 0, z: -4 }); } brighter(1, 'Чисто!');
 
-    L.goal('Підійди до річки'); await L.touch([{ x: 0, z: -7 }], { r: 2.4 });
-    await L.panel('Очисти річку', 'Витягуй сміття. Мешканців річки не чіпай!', '<div class="river"></div>', (b, close, msg) => {
+    L.goal('Підійди до річки'); const river = L.part(1); if (river) await L.touch([{ x: 0, z: -7 }], { r: 2.4 });
+    if (river) await L.panel('Очисти річку', 'Витягуй сміття. Мешканців річки не чіпай!', '<div class="river"></div>', (b, close, msg) => {
       const r = b.firstElementChild, list = shuffle([['🥫', 1], ['👟', 1], ['🧢', 1], ['🥤', 1], ['🛍️', 1], ['🧦', 1], ['🦆', 0], ['🐟', 0], ['🐸', 0]]); let n = 0, end = false, t = 0; const it = list.map(([e, bad], i) => { const q = document.createElement('button'); q.className = 'em'; q.textContent = e; q.setAttribute('aria-label', bad ? 'Сміття' : 'Мешканець річки'); if (bad) q.dataset.ok = ''; r.append(q); q.onclick = () => { if (q.off || end) return; if (!bad) { L.miss += 0.5; msg('Кря! Я тут живу!'); return; } q.off = true; q.style.visibility = 'hidden'; q.removeAttribute('data-ok'); n++; A.sfx.candy(n * 2); msg(`Витягнуто ${n} з 6`); r.style.background = ['', '#7f9668', '#739d7c', '#67a493', '#5babab', '#4fb3c4', '#43baf0'][n]; if (n === 6) { end = true; off(); msg('Річка чиста!'); setTimeout(close, 1100); } }; return { q, x: i * 11 % 84, y: (i % 3) * 32, v: 3 + (i % 3) * 1.6 }; });
       const off = L.tick(dt => { t += dt; for (const o of it) { o.x = (o.x + o.v * dt) % 100; o.q.style.left = o.x - 10 + '%'; o.q.style.top = o.y + Math.sin(t * 2 + o.x) * 2 + '%'; } });
     }); brighter(2, 'Риби повернулися!');
 
     L.goal('Посади п’ять дерев: постій на лунці, поки росте', 5); left = [[-9, 2], [-4, 6.5], [3, 7.5], [9, 3], [0, 13]].map(([x, z]) => { L.add([P('ball', '#7a5230', [0, 0, 0], [1.1, 0.3, 1.1])], x, 0, z); return { x, z }; }); k = 0;
+    if (!L.part(2)) { for (const s of left) L.add(L.tree(s.x, s.z - 1.6, '#3fb35a', 0.9)); left = []; }
     while (left.length) { const s = await L.touch(left, { r: 1.3 }), t = L.add(L.tree(0, 0, ['#3fb35a', '#ff9fc7', '#58c94f'][k % 3], 0.9), s.x, 0, s.z - 1.6); L.obs.pop(); let h = 0; t.scale.setScalar(0.01); L.ok = s; await L.until(dt => { if (L.near(s, 1.6)) { h += dt; if (Math.random() < 0.2) A.burst(s.x, 0.4, s.z, '#8fe268', 2, 3); } t.scale.setScalar(Math.max(0.01, h / 1.3)); return h > 1.3; }); L.obs.push({ x: s.x, z: s.z - 1.6, r: 0.6 }); left = left.filter(q => q !== s); L.step(++k); A.sfx.level(); } brighter(3, 'Ліс росте!'); [['squirrel', -11, 5], ['hare', 11, 6], ['hedgehog', -3, 10]].forEach(([a, x, z]) => { L.npc(a, x, z).mood = 'cheer'; });
 
-    L.goal('Дай речам друге життя', 3); k = 0; for (const [e, t, ok, a, b2] of [['🥫', 'Порожня бляшанка', ['🖍️', 'Стаканчик для олівців'], ['🎩', 'Капелюх'], ['🍲', 'Каструля для супу']], ['👕', 'Стара футболка', ['🛍️', 'Торбинка для покупок'], ['🪟', 'Вікно'], ['🔑', 'Ключ']], ['📦', 'Велика коробка', ['🏠', 'Будиночок для кота'], ['☂️', 'Парасолька'], ['🥄', 'Ложка']]]) { await L.ask({ title: `${t}: що з неї вийде?`, pic: em(e), cols: 3, options: [ok, a, b2].map(([h, t], i) => ({ h, t, ok: !i })) }); L.step(++k); } brighter(4, 'Нічого зайвого!');
-    L.goal('Обери, як зберегти воду й світло', 3); k = 0; for (const [q, ok, no] of [['Чистиш зуби. Що з краном?', 'Закрити, поки чищу', 'Хай тече, так веселіше'], ['Виходиш із кімнати. А лампа?', 'Вимкнути світло', 'Лишити, раптом повернуся'], ['Надворі сонячно. Як читати?', 'Відсунути штори', 'Увімкнути всі лампи']]) { await L.ask({ title: q, cols: 1, options: [{ t: ok, ok: true }, { t: no, say: 'А планеті це сподобається?' }] }); L.step(++k); } brighter(5, 'Планета сяє!');
+    L.goal('Дай речам друге життя', 3); k = 0; if (L.part(3)) for (const [e, t, ok, a, b2] of [['🥫', 'Порожня бляшанка', ['🖍️', 'Стаканчик для олівців'], ['🎩', 'Капелюх'], ['🍲', 'Каструля для супу']], ['👕', 'Стара футболка', ['🛍️', 'Торбинка для покупок'], ['🪟', 'Вікно'], ['🔑', 'Ключ']], ['📦', 'Велика коробка', ['🏠', 'Будиночок для кота'], ['☂️', 'Парасолька'], ['🥄', 'Ложка']]]) { await L.ask({ title: `${t}: що з неї вийде?`, pic: em(e), cols: 3, options: [ok, a, b2].map(([h, t], i) => ({ h, t, ok: !i })) }); L.step(++k); } brighter(4, 'Нічого зайвого!');
+    L.goal('Обери, як зберегти воду й світло', 3); k = 0; if (L.part(4)) for (const [q, ok, no] of [['Чистиш зуби. Що з краном?', 'Закрити, поки чищу', 'Хай тече, так веселіше'], ['Виходиш із кімнати. А лампа?', 'Вимкнути світло', 'Лишити, раптом повернуся'], ['Надворі сонячно. Як читати?', 'Відсунути штори', 'Увімкнути всі лампи']]) { await L.ask({ title: q, cols: 1, options: [{ t: ok, ok: true }, { t: no, say: 'А планеті це сподобається?' }] }); L.step(++k); } brighter(5, 'Планета сяє!');
     L.goal('Звірята влаштували свято!'); L.humans.forEach(p => { p.mood = 'cheer'; }); for (let i = 0; i < 5; i++) { A.burst((Math.random() - 0.5) * 12, 5, 2 + Math.random() * 6, A.CONFETTI, 22, 7); await L.wait(0.5); }
   }
 });
